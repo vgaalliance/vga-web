@@ -236,7 +236,10 @@ function connect(){
   if(ch) return
   sb = supabase.createClient(SB, KEY, { auth:{ persistSession:false } })
   sb.realtime.setAuth(session.access_token)
-  ch = sb.channel('vga-booth', { config:{ presence:{ key: me.id } } })
+  // PRIVATE (slice 4): the database decides who may send here (the booth_sit rule
+  // on realtime.messages, app_booth_me's may_sit); a public 'vga-booth' is a different
+  // room that the table never listens to
+  ch = sb.channel('vga-booth', { config:{ private: true, presence:{ key: me.id } } })
   ch.on('presence', { event:'sync' }, () => {
       const st = ch.presenceState()
       present = Object.entries(st).flatMap(([k, metas]) => metas.map(m => ({ ...m, id: m.id || k })))

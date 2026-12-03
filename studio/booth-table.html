@@ -215,7 +215,10 @@
 
   const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
     'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
-  const ch = sb.channel('vga-booth')
+  // PRIVATE (slice 4): anybody may WATCH the table (booth_watch), only somebody
+  // app_booth_me() lets sit may send to it (booth_sit). The public channel of the
+  // same name is a different room, so nothing sent there ever reaches this screen.
+  const ch = sb.channel('vga-booth', { config: { private: true } })
   ch.on('presence', { event: 'sync' }, () => {
       const st = ch.presenceState()
       seatFrom(Object.entries(st).flatMap(([key, metas]) => metas.map(m => ({ ...m, id: m.id || key }))))
