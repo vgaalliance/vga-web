@@ -91,21 +91,19 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="booth-core.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id)
   const q = new URLSearchParams(location.search)
 
-  // The table: the seats and where they sit. The 3D venue table later
-  // replaces this object and nothing else (B12). The seat keys are what the
-  // booth page sends; adding a fourth seat is one line here (B6).
+  // The table: where each seat sits on screen. The 3D venue table later
+  // replaces this object and nothing else (B12). The seats themselves (keys,
+  // labels, order) are booth-core.js's, shared with the commentator's page.
+  const X = { pbp: 480, colour: 960, guest: 1440 }
   const TABLE = {
     bg: q.get('bg') || null,
-    seats: [
-      { key: 'pbp',    label: 'PLAY-BY-PLAY', x: 480 },
-      { key: 'colour', label: 'COLOUR',       x: 960 },
-      { key: 'guest',  label: 'GUEST',        x: 1440 },
-    ],
+    seats: BoothCore.SEATS.map((s, i, all) => ({ ...s, x: X[s.key] || Math.round(1920 * (i + 1) / (all.length + 1)) })),
   }
   // Skins: four poses, mouth shut and open (p1.png … p4-open.png), the C16
   // format. A skin that is not on this list draws as a silhouette, never blank.
@@ -170,21 +168,8 @@
   }
   setInterval(draw, 100)       // the mouth timeout needs a clock even when nothing arrives
 
-  // who sits where, from everybody present. One person with two tabs open
-  // counts once (their newest); two people on one seat: the earlier wins.
-  function seatFrom(list){
-    const best = {}
-    for(const p of list){
-      if(!p || !p.id || !S[p.seat]) continue
-      if(!best[p.id] || (p.since || 0) > (best[p.id].since || 0)) best[p.id] = p
-    }
-    const out = {}
-    for(const p of Object.values(best)){
-      const cur = out[p.seat]
-      if(!cur || (p.since || 0) < (cur.since || 0) || ((p.since || 0) === (cur.since || 0) && p.id < cur.id)) out[p.seat] = p
-    }
-    sitting = out; draw()
-  }
+  // who sits where: booth-core.js's rule, the same one the commentator's page runs
+  function seatFrom(list){ sitting = BoothCore.seating(list); draw() }
   function setMouth(k, o){ mouth[k] = { open: !!o, at: Date.now() }; draw() }
 
   // ── demo: three made-up commentators, for lining the source up in OBS ──

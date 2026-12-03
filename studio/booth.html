@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commentator booth</title>
+<!--
+  THE COMMENTATOR'S PAGE — sign in, see the table, take a seat, step away.
+  Plan: docs/commentator-booth-plan.md in the VGA Systems repo (B1–B13).
+
+  · It is NOT the control link (B1): it talks only on 'vga-booth', never on
+    'vga-overlay', so nothing here can put up a graphic (B3).
+  · Sign-in is the app's own Discord sign-in (B4). The app and this page are on
+    the same site, so they share one session ('uba.session' in this browser):
+    signed in to the app = signed in here, and Sign out here signs out of both.
+  · Who may sit is app_booth_me() in the database (B5), never decided on this page.
+  · Who sits where is booth-core.js, the same rule the OBS table runs (B6, B7).
+  · Skins, the mic and the mouth are slice 3. Until then a seated commentator
+    draws as a silhouette.
+-->
+<style>
+  /* The control link's look (studio/control.html): the green termlink. */
+  @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{ --g:#3aff6e; --gdim:#1c8f3f; --gdark:#0b3a1c; --bg:#050b06; --amber:#ffd84a; }
+  html{background:var(--bg)}
+  html,body{margin:0;min-height:100%}
+  body{font-family:'VT323',monospace;color:var(--g);padding:26px 30px;font-size:20px;
+    text-shadow:0 0 6px rgba(58,255,110,.45);max-width:1180px;margin:0 auto}
+  #crt{position:fixed;inset:0;pointer-events:none;z-index:9;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+  #vig{position:fixed;inset:0;pointer-events:none;z-index:8;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+  body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:10;
+    background:rgba(58,255,110,.03);animation:flick 4s infinite}
+  @keyframes flick{0%,100%{opacity:1}92%{opacity:1}93%{opacity:.6}94%{opacity:1}96%{opacity:.8}97%{opacity:1}}
+  .hr{border:none;border-top:2px solid var(--gdim);margin:10px 0 16px;box-shadow:0 0 8px rgba(58,255,110,.3)}
+  #boot{color:var(--gdim);font-size:17px;line-height:1.35}
+  h1{font-size:34px;margin:2px 0 0;letter-spacing:.06em;font-weight:400}
+  h1 b{background:var(--g);color:var(--bg);padding:0 8px;text-shadow:none}
+  #status{position:fixed;top:20px;right:26px;font-size:18px;color:var(--gdim);z-index:11}
+  #status.on{color:var(--g)}
+  #status.on::before{content:'▓ ';animation:blink 1.2s step-end infinite}
+  @keyframes blink{50%{opacity:.3}}
+  .who-bar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;color:var(--gdim);font-size:19px;letter-spacing:.08em}
+  .who-bar span b{color:var(--g);font-weight:400}
+  .who-bar button{margin-left:auto}
+  .sec{border:2px solid var(--gdim);border-radius:2px;padding:12px 16px 16px;margin:0 0 16px;
+    box-shadow:inset 0 0 18px rgba(58,255,110,.06)}
+  .sec h4{margin:0 0 10px;font-size:21px;font-weight:400;letter-spacing:.08em;color:var(--g)}
+  .sec h4::before{content:'▸ '}
+  .lbl{color:var(--gdim);font-size:17px;letter-spacing:.12em;margin:0 0 6px}
+  button{font-family:'VT323',monospace;font-size:19px;letter-spacing:.05em;cursor:pointer;
+    background:transparent;color:var(--g);border:2px solid var(--g);border-radius:2px;
+    padding:6px 16px;text-transform:uppercase;text-shadow:0 0 6px rgba(58,255,110,.45);
+    box-shadow:0 0 10px rgba(58,255,110,.15),inset 0 0 10px rgba(58,255,110,.05)}
+  button::before{content:'[ '} button::after{content:' ]'}
+  button:hover{background:var(--g);color:var(--bg);text-shadow:none;box-shadow:0 0 18px rgba(58,255,110,.6)}
+  button.hide{border-color:var(--gdim);color:var(--gdim)}
+  button.hide:hover{background:var(--gdim);color:var(--bg)}
+  .notice{margin:0 0 16px;padding:10px 14px;border:2px solid var(--g);font-size:20px;line-height:1.3;display:none}
+  .notice.on{display:block}
+  .notice::before{content:'> '}
+  .notice.warn{border-color:var(--amber);color:var(--amber);text-shadow:0 0 6px rgba(255,216,74,.4)}
+  .notice button{margin-left:12px}
+  .preview{position:relative;width:100%;aspect-ratio:16/9;border:2px solid var(--gdim);overflow:hidden;background:#000}
+  .preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .seats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .seat{border:2px solid var(--gdim);padding:10px 14px 12px;min-height:118px;display:flex;flex-direction:column;gap:4px}
+  .seat .who{font-size:30px;letter-spacing:.04em;line-height:1.05;min-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .seat .who.empty{color:var(--gdark);text-shadow:none}
+  .seat.mine{border-color:var(--g);box-shadow:0 0 14px rgba(58,255,110,.35),inset 0 0 14px rgba(58,255,110,.12)}
+  .seat.taken .who{color:#e2e8f0;text-shadow:0 0 6px rgba(226,232,240,.35)}
+  .seat button{margin-top:auto;align-self:flex-start}
+  #awayBtn{font-size:30px;padding:12px 28px;width:100%}
+  #awayBtn.back{border-color:var(--amber);color:var(--amber);text-shadow:0 0 6px rgba(255,216,74,.45)}
+  #awayBtn.back:hover{background:var(--amber);color:var(--bg)}
+  .hint{margin-top:8px;color:var(--gdim);font-size:17px}
+  .signin{padding:30px 0 10px}
+  .signin button{font-size:24px;padding:10px 24px}
+  .signin p{color:var(--gdim);font-size:18px;max-width:640px;line-height:1.35}
+  @media (max-width:760px){ .seats{grid-template-columns:1fr} body{padding:18px} }
+</style>
+</head>
+<body>
+<div id="crt"></div><div id="vig"></div>
+<div id="status">ESTABLISHING LINK…</div>
+
+<div id="boot">VGA-TEC UNIFIED OPERATING SYSTEM<br>COPYRIGHT 2026 VGA ALLIANCE — BROADCAST DIVISION<br>COMMENTARY BOOTH · SEATING ► READY</div>
+<h1>█ VGA BROADCAST <b>BOOTH</b></h1>
+<hr class="hr">
+
+<div class="who-bar" id="me" hidden>
+  <span>OPERATOR <b id="meName"></b></span>
+  <span id="show" hidden></span>
+  <button class="hide" onclick="signOut()" title="Also signs you out of the app on this browser">Sign out</button>
+</div>
+<hr class="hr" id="meHr" hidden>
+
+<div class="notice" id="notice"></div>
+
+<div id="signedOut" hidden>
+  <div class="sec signin">
+    <h4>SIGN IN</h4>
+    <button onclick="signIn()">Sign in with Discord</button>
+    <p>The same sign-in as the VGA app. Once you are in you see the table, and if you are booked on commentary tonight you pick your seat.</p>
+  </div>
+</div>
+
+<div id="room" hidden>
+  <div class="sec">
+    <h4>THE TABLE · LIVE</h4>
+    <div class="preview"><iframe id="table" title="The commentary table" src="about:blank"></iframe></div>
+  </div>
+  <div class="sec">
+    <h4>YOUR SEAT</h4>
+    <div class="seats" id="seats"></div>
+  </div>
+  <div class="sec" id="away" hidden>
+    <h4>AT THE DESK</h4>
+    <button id="awayBtn" onclick="toggleAway()">Step away</button>
+    <div class="hint" id="awayHint"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="booth-core.js"></script>
+<script>
+const SB  = 'https://emzlivoykbhhjcugupit.supabase.co'
+const KEY = 'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF'
+const $ = id => document.getElementById(id)
+
+// ── the session: the app's own, shared on this site ('uba.session') ──────────
+let session = null
+function readHashSession(){
+  if(!location.hash || location.hash.indexOf('access_token') === -1) return null
+  const p = new URLSearchParams(location.hash.slice(1))
+  const tok = p.get('access_token')
+  if(!tok) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  return { access_token: tok, refresh_token: p.get('refresh_token'),
+           expires_at: Date.now() + (parseInt(p.get('expires_in'), 10) || 3600) * 1000 }
+}
+function saveSession(s){
+  session = s
+  try{ s ? localStorage.setItem('uba.session', JSON.stringify(s)) : localStorage.removeItem('uba.session') }catch(e){}
+}
+function storedSession(){
+  try{ const p = JSON.parse(localStorage.getItem('uba.session') || 'null')
+       if(p && (p.expires_at > Date.now() || p.refresh_token)) return p }catch(e){}
+  return null
+}
+// Refreshed ahead of expiry. A REJECTED token (400/401/403) means signed out;
+// anything else (offline, a 500) says nothing about the token and keeps it.
+async function freshSession(){
+  if(!session) return false
+  if(session.expires_at - Date.now() > 5 * 60 * 1000) return true
+  if(!session.refresh_token) return false
+  try{
+    const r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method:'POST',
+      headers:{ apikey: KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ refresh_token: session.refresh_token }) })
+    if(!r.ok){ if([400, 401, 403].includes(r.status)) saveSession(null); return false }
+    const d = await r.json()
+    saveSession({ access_token: d.access_token, refresh_token: d.refresh_token || session.refresh_token,
+                  expires_at: Date.now() + (d.expires_in || 3600) * 1000 })
+    if(sb) sb.realtime.setAuth(session.access_token)
+    return true
+  }catch(e){ return false }
+}
+function signIn(){
+  location.href = SB + '/auth/v1/authorize?provider=discord&redirect_to=' + encodeURIComponent(location.origin + location.pathname)
+}
+function signOut(){ standUp(); saveSession(null); me = null; render() }
+
+// ── who I am, from the database (app_booth_me, B5) ────────────────────────────────
+let me = null
+async function whoAmI(){
+  if(!(await freshSession())) return session ? { error:'Your sign-in could not be renewed. Check your connection and try again.' } : null
+  try{
+    const r = await fetch(SB + '/rest/v1/rpc/app_booth_me', { method:'POST',
+      headers:{ apikey: KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type':'application/json' }, body:'{}' })
+    if(r.status === 401){ saveSession(null); return null }
+    if(!r.ok) return { error:'The booth could not check who you are (' + r.status + '). Try again.' }
+    return await r.json()
+  }catch(e){ return { error:'No connection. Try again.' } }
+}
+
+// ── the table, live ──────────────────────────────────────────────────────────
+let sb = null, ch = null, present = [], mine = null     // mine = { seat, since, away }
+function connect(){
+  if(ch) return
+  sb = supabase.createClient(SB, KEY, { auth:{ persistSession:false } })
+  sb.realtime.setAuth(session.access_token)
+  ch = sb.channel('vga-booth', { config:{ presence:{ key: me.id } } })
+  ch.on('presence', { event:'sync' }, () => {
+      const st = ch.presenceState()
+      present = Object.entries(st).flatMap(([k, metas]) => metas.map(m => ({ ...m, id: m.id || k })))
+      judge(); render()
+    })
+    // every (re)join: put my seat back, so a dropped connection never quietly stands me up
+    .subscribe(st => { linked = st === 'SUBSCRIBED'; if(linked && mine) send(); render() })
+}
+function send(){
+  return ch.track({ id: me.id, name: me.name, seat: mine.seat, since: mine.since, away: !!mine.away, skin: null, pose: 1 })
+}
+// A seat I asked for went to somebody who asked first: say so, and stand me up.
+// Judged only once my own claim is in the list, so a sync from before it
+// arrived is never read as a loss.
+function judge(){
+  if(!mine) return
+  if(!present.some(p => p.id === me.id && p.seat === mine.seat && p.since === mine.since)) return
+  const s = BoothCore.seating(present)[mine.seat]
+  if(s && s.id !== me.id){
+    const seat = mine.seat
+    mine = null; ch.untrack()
+    say(BoothCore.lostSeat(seat, s), 'warn')
+  }
+}
+function sit(key){
+  if(!me || !me.may_sit) return
+  const taken = BoothCore.seating(present)[key]
+  if(taken && taken.id !== me.id){ say((taken.name || 'Somebody') + ' is in that seat.', 'warn'); render(); return }
+  say(null)
+  mine = { seat: key, since: Date.now(), away: false }        // a new seat is a new claim: a new time
+  send(); render()
+}
+function standUp(){ if(mine && ch){ mine = null; ch.untrack() } render() }
+function toggleAway(){
+  if(!mine) return
+  mine.away = !mine.away
+  send(); render()                                           // the same time: stepping away never costs the seat
+}
+window.sit = sit; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut
+
+// ── drawing ────────────────────────────────────────────────────────────
+let linked = false
+function status(){
+  const st = $('status')
+  if(!me || !me.signed_in){ st.className = ''; st.textContent = 'SIGNED OUT'; return }
+  if(!linked){ st.className = ''; st.textContent = 'ESTABLISHING LINK…'; return }
+  const n = Object.keys(BoothCore.seating(present)).length
+  st.className = 'on'; st.textContent = 'LINK UP · ' + n + ' AT THE TABLE'
+}
+function say(text, kind){
+  const n = $('notice')
+  n.className = 'notice' + (text ? ' on' : '') + (kind ? ' ' + kind : '')
+  n.textContent = text || ''
+  if(kind === 'retry'){ const b = document.createElement('button'); b.textContent = 'Try again'; b.onclick = boot; n.appendChild(b) }
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]) }
+function render(){
+  const inRoom = !!(me && me.signed_in)
+  $('signedOut').hidden = inRoom
+  $('room').hidden = !inRoom
+  $('me').hidden = !inRoom
+  $('meHr').hidden = !inRoom
+  $('show').hidden = !(inRoom && me.show)
+  status()
+  if(!inRoom){ return }
+  $('meName').textContent = me.name
+  $('show').innerHTML = me.show ? 'SHOW <b>' + esc(me.show) + '</b>' : ''
+  const sitting = BoothCore.seating(present)
+  // what I am sitting in comes from MY claim, so the buttons answer at once
+  if(mine && !sitting[mine.seat]) sitting[mine.seat] = { id: me.id, name: me.name, seat: mine.seat }
+  $('seats').innerHTML = BoothCore.seatRows(me, sitting).map(r => `
+    <div class="seat ${r.state}">
+      <div class="lbl">${esc(r.label)}</div>
+      <div class="who ${r.who ? '' : 'empty'}">${esc(r.who || (r.state === 'closed' ? '—' : 'EMPTY'))}</div>
+      ${r.action ? `<button class="${r.state === 'mine' ? 'hide' : ''}" onclick="${r.state === 'mine' ? 'standUp()' : `sit('${r.key}')`}">${esc(r.action)}</button>` : ''}
+    </div>`).join('')
+  $('away').hidden = !mine
+  $('awayBtn').textContent = mine && mine.away ? "I'm back" : 'Step away'
+  $('awayBtn').classList.toggle('back', !!(mine && mine.away))
+  $('awayHint').textContent = mine && mine.away
+    ? 'You are shown as away. Press when you are back in your seat.'
+    : 'The stream shows you dimmed with BACK IN A SEC, and your seat stays yours.'
+}
+
+// ── start ────────────────────────────────────────────────────────────────────
+async function boot(){
+  const fromHash = readHashSession()
+  if(fromHash) saveSession(fromHash)
+  else session = storedSession()
+  if(!session){ me = null; say(null); render(); return }
+  const r = await whoAmI()
+  if(!r){ me = null; say(null); render(); return }
+  if(r.error){ say(r.error, 'retry'); return }
+  me = r
+  if(!me.signed_in){ render(); return }
+  say(BoothCore.whyNot(me))
+  if($('table').src === 'about:blank') $('table').src = 'booth-table.html'
+  connect(); render()
+}
+window.boot = boot
+setInterval(() => { if(session) freshSession() }, 4 * 60 * 1000)
+boot()
+</script>
+</body>
+</html>
