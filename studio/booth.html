@@ -13,6 +13,10 @@
   · Sign-in is the app's own Discord sign-in (B4). The app and this page are on
     the same site, so they share one session ('uba.session' in this browser):
     signed in to the app = signed in here, and Sign out here signs out of both.
+  · Or a USERNAME + CODE (B4a): a regular commentator's own login, made by
+    bot/scripts/booth-logins.mjs in the VGA Systems repo. It is a real Auth user,
+    so the channel lock treats it like any sign-in, and it may always sit. Its
+    session is kept apart ('vga.booth.session'), so it never signs the app in.
   · Who may sit is app_booth_me() in the database (B5), never decided on this page.
   · Who sits where is booth-core.js, the same rule the OBS table runs (B6, B7).
   · Skins, the mic and the mouth are slice 3. Until then a seated commentator
@@ -80,6 +84,12 @@
   .signin{padding:30px 0 10px}
   .signin button{font-size:24px;padding:10px 24px}
   .signin p{color:var(--gdim);font-size:18px;max-width:640px;line-height:1.35}
+  .signin form{display:grid;grid-template-columns:auto 260px;gap:10px 14px;align-items:center;max-width:420px;margin:10px 0 18px}
+  .signin form button{grid-column:1/-1;justify-self:start}
+  .signin form .lbl{margin:0}
+  .signin input{font:inherit;font-size:24px;background:#000;color:var(--g);border:2px solid var(--gdim);padding:4px 10px;outline:none}
+  .signin input:focus{border-color:var(--g);box-shadow:0 0 10px rgba(58,255,110,.35)}
+  .signin .or{margin:18px 0 8px;color:var(--gdim)}
   .look{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start}
   .meav{position:relative;width:240px;height:300px;border:2px solid var(--gdim);overflow:hidden;
     background:radial-gradient(ellipse 60% 70% at 50% 60%,#5C3CB4,#2A1A5E)}
@@ -117,7 +127,7 @@
 <div class="who-bar" id="me" hidden>
   <span>OPERATOR <b id="meName"></b></span>
   <span id="show" hidden></span>
-  <button class="hide" onclick="signOut()" title="Also signs you out of the app on this browser">Sign out</button>
+  <button class="hide" onclick="signOut()" title="Signs you out of the booth on this browser">Sign out</button>
 </div>
 <hr class="hr" id="meHr" hidden>
 
@@ -126,8 +136,17 @@
 <div id="signedOut" hidden>
   <div class="sec signin">
     <h4>SIGN IN</h4>
+    <form onsubmit="event.preventDefault(); codeSignIn()">
+      <label class="lbl" for="user">USERNAME</label>
+      <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label class="lbl" for="code">CODE</label>
+      <input id="code" type="password" autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+    <p>Your username and code come from the producer.</p>
+    <div class="or">— OR —</div>
     <button onclick="signIn()">Sign in with Discord</button>
-    <p>The same sign-in as the VGA app. Once you are in you see the table, and if you are booked on commentary tonight you pick your seat.</p>
+    <p>The same sign-in as the VGA app. If you are booked on commentary tonight you pick your seat.</p>
   </div>
 </div>
 
@@ -186,13 +205,20 @@ function readHashSession(){
   return { access_token: tok, refresh_token: p.get('refresh_token'),
            expires_at: Date.now() + (parseInt(p.get('expires_in'), 10) || 3600) * 1000 }
 }
+// A username + code session lives in its own key, so a booth login never signs
+// the app in (and signing out of it never signs the app out).
+const keyFor = s => s && s.kind === 'login' ? 'vga.booth.session' : 'uba.session'
 function saveSession(s){
+  const key = keyFor(s || session)
+  if(s && session && keyFor(session) !== key) try{ localStorage.removeItem(keyFor(session)) }catch(e){}
   session = s
-  try{ s ? localStorage.setItem('uba.session', JSON.stringify(s)) : localStorage.removeItem('uba.session') }catch(e){}
+  try{ s ? localStorage.setItem(key, JSON.stringify(s)) : localStorage.removeItem(key) }catch(e){}
 }
 function storedSession(){
-  try{ const p = JSON.parse(localStorage.getItem('uba.session') || 'null')
-       if(p && (p.expires_at > Date.now() || p.refresh_token)) return p }catch(e){}
+  for(const key of ['vga.booth.session', 'uba.session']){
+    try{ const p = JSON.parse(localStorage.getItem(key) || 'null')
+         if(p && (p.expires_at > Date.now() || p.refresh_token)) return p }catch(e){}
+  }
   return null
 }
 // Refreshed ahead of expiry. A REJECTED token (400/401/403) means signed out;
@@ -207,13 +233,31 @@ async function freshSession(){
     if(!r.ok){ if([400, 401, 403].includes(r.status)) saveSession(null); return false }
     const d = await r.json()
     saveSession({ access_token: d.access_token, refresh_token: d.refresh_token || session.refresh_token,
-                  expires_at: Date.now() + (d.expires_in || 3600) * 1000 })
+                  expires_at: Date.now() + (d.expires_in || 3600) * 1000, kind: session.kind })
     if(sb) sb.realtime.setAuth(session.access_token)
     return true
   }catch(e){ return false }
 }
 function signIn(){
   location.href = SB + '/auth/v1/authorize?provider=discord&redirect_to=' + encodeURIComponent(location.origin + location.pathname)
+}
+// Username + code (B4a). The username is the login; the address behind it is never mailed.
+async function codeSignIn(){
+  const user = $('user').value.trim().toLowerCase(), code = $('code').value.trim()
+  if(!user || !code){ say('Type your username and your code.', 'warn'); return }
+  say('Signing in…')
+  try{
+    const r = await fetch(SB + '/auth/v1/token?grant_type=password', { method:'POST',
+      headers:{ apikey: KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ email: user + '@booth.vga-esports.com', password: code }) })
+    if(r.status === 400){ say("That username and code don't match. Check them with the producer.", 'warn'); return }
+    if(!r.ok){ say('The booth could not sign you in (' + r.status + '). Try again.', 'warn'); return }
+    const d = await r.json()
+    saveSession({ access_token: d.access_token, refresh_token: d.refresh_token,
+                  expires_at: Date.now() + (d.expires_in || 3600) * 1000, kind: 'login' })
+    $('code').value = ''
+    boot()
+  }catch(e){ say('No connection. Try again.', 'warn') }
 }
 function signOut(){ standUp(); saveSession(null); me = null; render() }
 
@@ -369,7 +413,7 @@ async function mic(){
 window.saveSet = saveSet; window.mic = mic
 drawLook()
 
-window.sit = sit; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut
+window.sit = sit; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut; window.codeSignIn = codeSignIn
 
 // ── drawing ────────────────────────────────────────────────────────────
 let linked = false
@@ -426,6 +470,7 @@ async function boot(){
   if(r.error){ say(r.error, 'retry'); return }
   me = r
   if(!me.signed_in){ render(); return }
+  if(me.skin && !SET.skin) saveSet({ skin: me.skin })        // a login comes with its own skin, until they pick another
   say(BoothCore.whyNot(me))
   if($('table').src === 'about:blank') $('table').src = 'booth-table.html'
   connect(); render()
