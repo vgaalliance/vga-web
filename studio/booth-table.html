@@ -25,6 +25,7 @@
 
   URL settings:
     ?demo=1     three made-up commentators, talking, one steps away; for
+                (?a= ?b= ?c= put a skin key in each seat, to tune a skin's fit)
                 lining the source up in OBS with nobody signed in
     ?bg=<url>   a photo of the table instead of the drawn wall and desk (B12)
 -->
@@ -116,7 +117,7 @@
   // Skins: four poses, mouth shut and open (p1.png … p4-open.png), the C16
   // format. A skin that is not on this list draws as a silhouette, never blank.
   // the shelf is booth-core.js's, shared with the booth page's picker
-  const SKINS = Object.fromEntries(BoothCore.SKINS.map(k => [k.key, k.dir]))
+  const SKINS = Object.fromEntries(BoothCore.SKINS.map(k => [k.key, k]))
   const NOSKIN = 'assets/avatar-blank-left.png'
   const MOUTH_TIMEOUT = 700
 
@@ -151,12 +152,14 @@
   function frames(s, skin){
     if(s.skin === skin) return
     s.skin = skin
-    const dir = SKINS[skin]
-    const imgs = dir
-      // all eight in the page at once: a mouth flap is a visibility swap, nothing to load mid-word
-      ? [1, 2, 3, 4].flatMap(p => ['p' + p, 'p' + p + '-open']).map(k => { const i = new Image(); i.className = 'fr'; i.dataset.k = k; i.src = dir + k + '.png'; return i })
+    const sk = SKINS[skin]
+    const imgs = sk
+      // every frame in the page at once: a mouth flap is a visibility swap, nothing to load mid-word
+      ? Array.from({ length: sk.poses }, (_, n) => ['p' + (n + 1), 'p' + (n + 1) + '-open']).flat().map(k => {
+          const i = new Image(); i.className = 'fr'; i.dataset.k = k; i.src = sk.dir + k + '.png'
+          i.style.height = sk.fit.h + 'px'; i.style.top = sk.fit.y + 'px'; return i })
       : [Object.assign(new Image(), { className: 'fr vis', src: NOSKIN })]
-    if(!dir) imgs[0].dataset.k = 'any'
+    if(!sk) imgs[0].dataset.k = 'any'
     Promise.all(imgs.map(i => i.decode().catch(() => {}))).then(() => {
       if(s.skin !== skin) return
       s.fr.replaceChildren(...imgs); draw()
@@ -167,11 +170,15 @@
     const now = Date.now()
     for(const t of TABLE.seats){
       const s = S[t.key], p = sitting[t.key]
-      s.seat.classList.toggle('sat', !!p)
-      s.plate.classList.toggle('on', !!p)
+      // a different person in the seat never inherits the last one's picture
+      if(p && s.who !== p.id){ s.fr.replaceChildren(); s.skin = undefined }
+      if(p) frames(s, p.skin)
+      // a seat fills once its picture has loaded, so the name plate never arrives over an empty chair
+      const ready = !!p && s.skin === p.skin && s.fr.children.length > 0
+      s.seat.classList.toggle('sat', ready)
+      s.plate.classList.toggle('on', ready)
       if(!p){ s.who = null; s.seat.classList.remove('away'); s.av.classList.remove('talk'); continue }   // an empty chair carries no away card
       s.who = p.id
-      frames(s, p.skin)
       s.plate.querySelector('.nm').textContent = p.name || ''
       s.seat.classList.toggle('away', !!p.away)
       const m = mouth[p.id]
@@ -181,7 +188,7 @@
       s.av.style.setProperty('--bob', (set.bob * .8).toFixed(1))
       s.av.style.setProperty('--lean', set.lean)
       if(SKINS[p.skin]){
-        const k = 'p' + set.pose + (open ? '-open' : '')
+        const k = 'p' + BoothCore.poseFor(p.skin, set.pose) + (open ? '-open' : '')
         s.av.querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
       }
     }
@@ -196,9 +203,9 @@
   if(q.has('demo')){
     const t0 = Date.now()
     const demo = [
-      { id: 'd1', seat: 'pbp',    name: 'COMMENTATOR ONE', skin: 'HPCS', pose: 1, since: t0 },
-      { id: 'd2', seat: 'colour', name: 'COMMENTATOR TWO', skin: 'HPCS', pose: 3, since: t0 },
-      { id: 'd3', seat: 'guest',  name: 'GUEST',           skin: 'none', pose: 1, since: t0 },
+      { id: 'd1', seat: 'pbp',    name: 'COMMENTATOR ONE', skin: q.get('a') || 'LAZYGAMER', pose: 1, since: t0 },
+      { id: 'd2', seat: 'colour', name: 'COMMENTATOR TWO', skin: q.get('b') || 'BLURAY',    pose: 1, since: t0 },
+      { id: 'd3', seat: 'guest',  name: 'GUEST',           skin: q.get('c') || 'KAZEKAGE',  pose: 1, since: t0 },
     ]
     seatFrom(demo)
     setInterval(() => { for(const d of demo) setMouth(d.id, Math.random() < .45) }, 180)

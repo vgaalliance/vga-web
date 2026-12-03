@@ -51,6 +51,14 @@ eq(settings({ skin:'HPCS', pose:9, at:-5, hold:'250', smooth:200, bob:'x', lean:
 eq(settings({ skin:'nobody-drew-this' }).skin, null, 'a skin that is not on the shelf is no skin (the silhouette)')
 eq(SKINS.every(s => s.key && s.label && /\/$/.test(s.dir)), true, 'every skin has a key, a name and a folder')
 
+const { poseFor } = require('./booth-core.js')
+const fs = require('fs'), path = require('path')
+eq(SKINS.every(k => k.poses >= 1 && k.poses <= 4 && k.fit && k.fit.h > 0 && k.fit.y >= 0), true, 'every skin says how many poses it has and where it stands')
+eq(SKINS.flatMap(k => Array.from({ length: k.poses }, (_, i) => ['p' + (i + 1), 'p' + (i + 1) + '-open']).flat()
+  .filter(f => !fs.existsSync(path.join(__dirname, k.dir, f + '.png'))).map(f => k.key + '/' + f)), [], 'every frame a skin promises is on disk')
+eq(new Set(SKINS.map(k => k.key)).size, SKINS.length, 'no two skins share a key')
+eq([poseFor('KAZEKAGE', 3), poseFor('HPCS', 3), poseFor('HPCS', 9), poseFor('nope', 4)], [1, 3, 4, 1], 'a pose the skin does not have falls back to one it does')
+
 // ── mouthStep(): the mouth, block by block ──
 const run = (levels, cfg, dt = 23) => { let st = null, t = 0; const out = []
   for(const lv of levels){ st = mouthStep(st, lv, t, cfg); out.push({ t, open: st.open, send: st.send }); t += dt }

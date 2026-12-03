@@ -16,13 +16,22 @@
   ]
   const isSeat = k => SEATS.some(s => s.key === k)
 
-  // The skin shelf (B9): four poses, each mouth-shut and mouth-open
-  // (p1.png … p4-open.png). A skin is a drawing somebody made, so the shelf
-  // grows one set at a time. A key that is not here draws as a silhouette.
+  // The skin shelf (B9). Each pose is two frames, mouth shut and mouth open
+  // (p1.png, p1-open.png …), cropped to ONE box so the body never moves.
+  //   poses — how many it has (1–4); the picker offers only those
+  //   fit   — where it stands on the 1920×1080 table: its height and top, in
+  //           pixels. Every skin is cropped differently, so this is per skin;
+  //           tune it by eye with booth-table.html?demo=1.
+  // A key that is not here draws as a silhouette.
   const SKINS = [
-    { key: 'HPCS', label: '1HP',  dir: 'assets/hosts/HPCS/' },
+    { key: 'HPCS',      label: '1HP',       dir: 'assets/hosts/HPCS/',          poses: 4, fit: { h: 1010, y: 250 } },
+    { key: 'LAZYGAMER', label: 'LAZYGAMER', dir: 'assets/booth/skins/LAZYGAMER/', poses: 1, fit: { h: 800,  y: 280 } },
+    { key: 'BLURAY',    label: 'BLURAY',    dir: 'assets/booth/skins/BLURAY/',    poses: 1, fit: { h: 560,  y: 230 } },   // a big head: kept above the desk, or the desk eats the mouth
+    { key: 'KAZEKAGE',  label: 'KAZEKAGE',  dir: 'assets/booth/skins/KAZEKAGE/',  poses: 1, fit: { h: 820,  y: 260 } },
   ]
   const skinOf = k => SKINS.find(s => s.key === k) || null
+  // the pose actually drawn: never one the skin does not have
+  const poseFor = (skin, pose) => { const s = skinOf(skin); return s ? Math.min(s.poses, Math.max(1, pose | 0 || 1)) : 1 }
 
   /* The commentator's settings (B10), with the range each one may take. Saved
      in the browser, so anything read back is clamped here: a value from an
@@ -125,7 +134,7 @@
     return (winner && winner.name ? winner.name : 'Somebody') + ' sat in ' + where + ' a moment before you. Pick another seat.'
   }
 
-  const api = { SEATS, SKINS, skinOf, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
+  const api = { SEATS, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
   if(typeof module !== 'undefined' && module.exports) module.exports = api
   else root.BoothCore = api
 })(typeof window !== 'undefined' ? window : globalThis)

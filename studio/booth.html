@@ -298,9 +298,11 @@ function drawLook(){
   $('skins').innerHTML = [{ key: null, label: 'None' }, ...BoothCore.SKINS].map(k =>
     `<button class="tile ${SET.skin === k.key ? 'on' : ''}" onclick='saveSet({ skin: ${JSON.stringify(k.key)} })'>` +
     (k.dir ? `<img src="${k.dir}p1.png" alt="">` : '<span class="sil">SILHOUETTE</span>') + `${esc(k.label)}</button>`).join('')
-  $('poses').innerHTML = sk ? [1, 2, 3, 4].map(n =>
-    `<button class="tile ${SET.pose === n ? 'on' : ''}" onclick="saveSet({ pose: ${n} })"><img src="${sk.dir}p${n}.png" alt="">${n}</button>`).join('')
-    : '<span class="hint">Pick a skin to choose a pose.</span>'
+  const pose = BoothCore.poseFor(SET.skin, SET.pose)
+  $('poses').innerHTML = !sk ? '<span class="hint">Pick a skin to choose a pose.</span>'
+    : sk.poses < 2 ? '<span class="hint">This skin has one pose.</span>'
+    : Array.from({ length: sk.poses }, (_, i) => i + 1).map(n =>
+      `<button class="tile ${pose === n ? 'on' : ''}" onclick="saveSet({ pose: ${n} })"><img src="${sk.dir}p${n}.png" alt="">${n}</button>`).join('')
   for(const [id, k, o] of SLIDERS){ $(id).value = SET[k]; $(o).textContent = SET[k] }
   $('mark').style.left = (SET.at / 60 * 100) + '%'
   // the preview: the same frames the table draws
@@ -308,15 +310,18 @@ function drawLook(){
   if($('meFr').dataset.skin !== want){
     $('meFr').dataset.skin = want
     $('meFr').innerHTML = sk
-      ? [1, 2, 3, 4].flatMap(p => ['p' + p, 'p' + p + '-open']).map(k => `<img class="fr" data-k="${k}" src="${sk.dir}${k}.png" alt="">`).join('')
+      // the table's fit, scaled to the preview box (the table draws a seat 1010 tall from y 250)
+      ? Array.from({ length: sk.poses }, (_, n) => ['p' + (n + 1), 'p' + (n + 1) + '-open']).flat().map(k =>
+          `<img class="fr" data-k="${k}" src="${sk.dir}${k}.png" alt="" style="height:${Math.round(sk.fit.h * PV)}px;top:${Math.round((sk.fit.y - 250) * PV + 18)}px">`).join('')
       : '<img class="fr vis" data-k="any" src="assets/avatar-blank-left.png" alt="">'
   }
   previewMouth(MST ? MST.open : false)
 }
+const PV = 420 / 1010      // preview scale: 1HP's 1010px on the table is 420px here
 function previewMouth(open){
   $('meAv').classList.toggle('talk', open)
   if(!BoothCore.skinOf(SET.skin)) return
-  const k = 'p' + SET.pose + (open ? '-open' : '')
+  const k = 'p' + BoothCore.poseFor(SET.skin, SET.pose) + (open ? '-open' : '')
   $('meFr').querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
 }
 for(const [id, k, o] of SLIDERS){
@@ -326,7 +331,8 @@ for(const [id, k, o] of SLIDERS){
 addEventListener('keydown', e => {
   if(!/^[1-4]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return
   if(/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return
-  if(BoothCore.skinOf(SET.skin)) saveSet({ pose: +e.key })
+  const sk = BoothCore.skinOf(SET.skin)
+  if(sk && +e.key <= sk.poses) saveSet({ pose: +e.key })
 })
 // The mic. Measured on an AUDIO callback, never a timer: a browser freezes
 // timers in a background tab, and a commentator is looking at Discord, not at
