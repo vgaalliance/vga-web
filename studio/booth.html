@@ -70,7 +70,11 @@
   .notice button{margin-left:12px}
   .preview{position:relative;width:100%;aspect-ratio:16/9;border:2px solid var(--gdim);overflow:hidden;background:#000}
   .preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .seats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .seats{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+  .seats .who{font-size:26px;letter-spacing:.04em;color:#e2e8f0}
+  .seats .who.empty{color:var(--gdark);text-shadow:none}
+  .seats .mine{font-size:30px;color:var(--g)}
+  .seats button.big{font-size:30px;padding:12px 32px}
   .seat{border:2px solid var(--gdim);padding:10px 14px 12px;min-height:118px;display:flex;flex-direction:column;gap:4px}
   .seat .who{font-size:30px;letter-spacing:.04em;line-height:1.05;min-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .seat .who.empty{color:var(--gdark);text-shadow:none}
@@ -113,7 +117,7 @@
   .meter.open i{background:var(--g);box-shadow:0 0 12px rgba(58,255,110,.6)}
   .meter b{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--amber);box-shadow:0 0 8px var(--amber)}
   button.active{background:var(--g);color:var(--bg);text-shadow:none}
-  @media (max-width:760px){ .seats{grid-template-columns:1fr} body{padding:18px} .look{grid-template-columns:1fr} .slide{grid-template-columns:1fr 70px} .slide .lbl{grid-column:1/-1} }
+  @media (max-width:760px){ body{padding:18px} .look{grid-template-columns:1fr} .slide{grid-template-columns:1fr 70px} .slide .lbl{grid-column:1/-1} }
 </style>
 </head>
 <body>
@@ -304,9 +308,12 @@ function judge(){
   if(!present.some(p => p.id === me.id && p.seat === mine.seat && p.since === mine.since)) return
   const s = BoothCore.seating(present)[mine.seat]
   if(s && s.id !== me.id){
-    const seat = mine.seat
-    mine = null; ch.untrack()
-    say(BoothCore.lostSeat(seat, s), 'warn')
+    // somebody took that spot a moment before me: take the next free one, quietly
+    mine = null
+    const next = BoothCore.freeSeat(BoothCore.seating(present.filter(p => p.id !== me.id)))
+    if(next){ sit(next); return }
+    ch.untrack()
+    say('The table filled up a moment before you. All 3 seats are taken.', 'warn')
   }
 }
 function sit(key){
@@ -316,6 +323,11 @@ function sit(key){
   say(null)
   mine = { seat: key, since: Date.now(), away: false }        // a new seat is a new claim: a new time
   send(); render()
+}
+function sitDown(){
+  const key = BoothCore.freeSeat(BoothCore.seating(present))
+  if(!key){ say('The table is full: all 3 seats are taken.', 'warn'); render(); return }
+  sit(key)
 }
 function standUp(){ if(mine && ch){ mouth(false); mine = null; ch.untrack() } render() }
 function toggleAway(){
@@ -413,7 +425,7 @@ async function mic(){
 window.saveSet = saveSet; window.mic = mic
 drawLook()
 
-window.sit = sit; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut; window.codeSignIn = codeSignIn
+window.sit = sit; window.sitDown = sitDown; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut; window.codeSignIn = codeSignIn
 
 // ── drawing ────────────────────────────────────────────────────────────
 let linked = false
@@ -445,12 +457,16 @@ function render(){
   const sitting = BoothCore.seating(present)
   // what I am sitting in comes from MY claim, so the buttons answer at once
   if(mine && !sitting[mine.seat]) sitting[mine.seat] = { id: me.id, name: me.name, seat: mine.seat }
-  $('seats').innerHTML = BoothCore.seatRows(me, sitting).map(r => `
-    <div class="seat ${r.state}">
-      <div class="lbl">${esc(r.label)}</div>
-      <div class="who ${r.who ? '' : 'empty'}">${esc(r.who || (r.state === 'closed' ? '—' : 'EMPTY'))}</div>
-      ${r.action ? `<button class="${r.state === 'mine' ? 'hide' : ''}" onclick="${r.state === 'mine' ? 'standUp()' : `sit('${r.key}')`}">${esc(r.action)}</button>` : ''}
-    </div>`).join('')
+  // ONE button (Castle, 2026-12-03): Sit down takes the next free spot. Who is
+  // at the table is listed by name, never by spot.
+  const others = Object.values(sitting).filter(p => p.id !== me.id).map(p => esc(p.name || 'Somebody'))
+  const free = BoothCore.freeSeat(sitting)
+  $('seats').innerHTML =
+    `<div class="who ${others.length ? '' : 'empty'}">${others.length ? 'AT THE TABLE: ' + others.join(' · ') : 'NOBODY AT THE TABLE YET'}</div>` +
+    (mine ? `<div class="mine">YOU'RE AT THE TABLE</div><button class="hide" onclick="standUp()">Stand up</button>`
+     : !me.may_sit ? ''
+     : free ? `<button class="big" onclick="sitDown()">Sit down</button>`
+     : `<div class="who empty">THE TABLE IS FULL (3 SEATS)</div>`)
   $('away').hidden = !mine
   $('awayBtn').textContent = mine && mine.away ? "I'm back" : 'Step away'
   $('awayBtn').classList.toggle('back', !!(mine && mine.away))

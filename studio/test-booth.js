@@ -35,6 +35,13 @@ eq(seatRows(booked, sat)[0].who, 'XANDER', 'a taken seat names who is in it')
 eq(st(seatRows(watcher, sat)), ['taken','taken','closed'], 'a watcher still sees who is sitting')
 eq(st(seatRows(null, {})), ['closed','closed','closed'], 'signed out: nothing offered')
 
+// ── freeSeat(): one Sit down button, the next free spot ──
+const { freeSeat } = require('./booth-core.js')
+eq(freeSeat({}), 'pbp', 'an empty table: the first spot')
+eq(freeSeat(seating([{ id:'a', seat:'pbp', since:1 }, { id:'b', seat:'guest', since:2 }])), 'colour', 'the first spot nobody is in, left to right')
+eq(freeSeat(seating([{ id:'a', seat:'pbp', since:1 }, { id:'b', seat:'colour', since:2 }, { id:'c', seat:'guest', since:3 }])), null, 'a full table: nowhere')
+eq(freeSeat(null), 'pbp', 'never a crash on nobody present')
+
 // ── the words ──
 eq(whyNot(booked), null, 'a booked commentator gets no refusal')
 eq(/Sign in/.test(whyNot(null)) && /Sign in/.test(whyNot({ signed_in:false })), true, 'signed out is told to sign in')

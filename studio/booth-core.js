@@ -119,6 +119,14 @@
     })
   }
 
+  /* The spot "Sit down" takes: the first free one, left to right (B6). A
+     commentator never picks a spot; the seats are only places on the table.
+     null when the table is full. */
+  function freeSeat(sitting){
+    const s = SEATS.find(x => !(sitting || {})[x.key])
+    return s ? s.key : null
+  }
+
   /* Why a person cannot sit, in words (B5). null when they can. */
   function whyNot(me){
     if(!me || !me.signed_in) return 'Sign in with Discord to take a seat.'
@@ -134,7 +142,7 @@
     return (winner && winner.name ? winner.name : 'Somebody') + ' sat in ' + where + ' a moment before you. Pick another seat.'
   }
 
-  const api = { SEATS, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
+  const api = { SEATS, freeSeat, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
   if(typeof module !== 'undefined' && module.exports) module.exports = api
   else root.BoothCore = api
 })(typeof window !== 'undefined' ? window : globalThis)
