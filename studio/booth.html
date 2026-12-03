@@ -97,6 +97,7 @@
   .look{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start}
   .meav{position:relative;width:240px;height:300px;border:2px solid var(--gdim);overflow:hidden;
     background:radial-gradient(ellipse 60% 70% at 50% 60%,#5C3CB4,#2A1A5E)}
+  #meFr{position:absolute;inset:0;transform-origin:50% 92%}
   .meav .fr{position:absolute;left:50%;top:18px;height:420px;width:auto;transform:translateX(-50%);visibility:hidden;transition:transform .07s}
   .meav .fr.vis{visibility:visible}
   .meav .fr[data-k=any]{opacity:.5}
@@ -172,6 +173,11 @@
         <div class="lbl">POSE · KEYS 1–4</div><div class="tiles" id="poses"></div>
         <div class="slide"><span class="lbl">BREATHING</span><input type="range" id="sBob" min="0" max="10"><output id="oBob"></output></div>
         <div class="slide"><span class="lbl">LEAN WHEN TALKING</span><input type="range" id="sLean" min="0" max="10"><output id="oLean"></output></div>
+        <div class="slide"><span class="lbl">HIGHER / LOWER</span><input type="range" id="sUp" min="-300" max="300" step="5"><output id="oUp"></output></div>
+        <div class="slide"><span class="lbl">LEFT / RIGHT</span><input type="range" id="sX" min="-200" max="200" step="5"><output id="oX"></output></div>
+        <div class="slide"><span class="lbl">SIZE</span><input type="range" id="sSize" min="50" max="150" step="1"><output id="oSize"></output></div>
+        <button class="hide" onclick="saveSet({ up: 0, x: 0, size: 100 })">Reset position</button>
+        <p class="hint">The preview shows where you stand. The table moves when you let go of a slider.</p>
       </div>
     </div>
   </div>
@@ -298,7 +304,7 @@ function connect(){
 }
 function send(){
   return ch.track({ id: me.id, name: me.name, seat: mine.seat, since: mine.since, away: !!mine.away,
-                    skin: SET.skin, pose: SET.pose, bob: SET.bob, lean: SET.lean })
+                    skin: SET.skin, pose: SET.pose, bob: SET.bob, lean: SET.lean, up: SET.up, x: SET.x, size: SET.size })
 }
 // A seat I asked for went to somebody who asked first: say so, and stand me up.
 // Judged only once my own claim is in the list, so a sync from before it
@@ -351,7 +357,7 @@ function mouth(open){
   if(!ch || !mine || !me) return
   ch.send({ type:'broadcast', event:'m', payload:{ k: me.id, o: !!open && !mine.away } })
 }
-const SLIDERS = [['sBob','bob','oBob'], ['sLean','lean','oLean'], ['sAt','at','oAt'], ['sHold','hold','oHold'], ['sSmooth','smooth','oSmooth']]
+const SLIDERS = [['sBob','bob','oBob'], ['sLean','lean','oLean'], ['sUp','up','oUp'], ['sX','x','oX'], ['sSize','size','oSize'], ['sAt','at','oAt'], ['sHold','hold','oHold'], ['sSmooth','smooth','oSmooth']]
 function drawLook(){
   const sk = BoothCore.skinOf(SET.skin)
   $('skins').innerHTML = [{ key: null, label: 'None' }, ...BoothCore.SKINS].map(k =>
@@ -374,7 +380,14 @@ function drawLook(){
           `<img class="fr" data-k="${k}" src="${sk.dir}${k}.png" alt="" style="height:${Math.round(sk.fit.h * PV)}px;top:${Math.round((sk.fit.y - 250) * PV + 18)}px">`).join('')
       : '<img class="fr vis" data-k="any" src="assets/avatar-blank-left.png" alt="">'
   }
+  placePreview(SET)
   previewMouth(MST ? MST.open : false)
+}
+// the preview stands where the table will draw them (the same numbers, at preview scale)
+function placePreview(v){
+  const f = $('meFr').style
+  f.translate = (v.x * PV) + 'px ' + (-v.up * PV) + 'px'
+  f.scale = String(v.size / 100)
 }
 const PV = 420 / 1010      // preview scale: 1HP's 1010px on the table is 420px here
 function previewMouth(open){
@@ -384,7 +397,8 @@ function previewMouth(open){
   $('meFr').querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
 }
 for(const [id, k, o] of SLIDERS){
-  $(id).addEventListener('input', () => { $(o).textContent = $(id).value; if(k === 'at') $('mark').style.left = ($(id).value / 60 * 100) + '%' })
+  $(id).addEventListener('input', () => { $(o).textContent = $(id).value; if(k === 'at') $('mark').style.left = ($(id).value / 60 * 100) + '%'
+    if(k === 'up' || k === 'x' || k === 'size') placePreview({ ...SET, [k]: +$(id).value }) })      // the preview follows the drag
   $(id).addEventListener('change', () => saveSet({ [k]: +$(id).value }))     // saved (and sent) once, on release
 }
 addEventListener('keydown', e => {

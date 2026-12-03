@@ -74,6 +74,9 @@
   .bob{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
   @keyframes breathe{50%{transform:translateY(calc(var(--bob,0) * 1px)) scaleY(calc(1 + var(--bob,0) * .0012))}}
   .lean{transform-origin:50% 92%;transition:transform .28s ease-out}
+  /* where the commentator put themselves (up / x / size from the booth page): the
+     individual translate + scale properties stack with the lean's own transform */
+  .lean{translate:calc(var(--x,0) * 1px) calc(var(--up,0) * -1px);scale:calc(var(--size,100) / 100)}
   .av.talk .lean{transform:rotate(calc(var(--lean,0) * var(--dir,0) * .45deg)) scale(calc(1 + var(--lean,0) * .004))}
   .seat.away .av{filter:grayscale(1) brightness(.6);opacity:.45}
   .away-card{position:absolute;left:50%;top:430px;transform:translate(-50%,10px) rotate(-3deg);opacity:0;transition:.3s;
@@ -199,6 +202,7 @@
       const set = BoothCore.settings(p)
       s.av.style.setProperty('--bob', (set.bob * .8).toFixed(1))
       s.av.style.setProperty('--lean', set.lean)
+      s.av.style.setProperty('--up', set.up); s.av.style.setProperty('--x', set.x); s.av.style.setProperty('--size', set.size)
       if(SKINS[p.skin]){
         const k = 'p' + BoothCore.poseFor(p.skin, set.pose) + (open ? '-open' : '')
         s.av.querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))

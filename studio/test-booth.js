@@ -52,9 +52,11 @@ eq(lostSeat('nope', null), 'Somebody sat in that seat a moment before you. Pick 
 
 // ── settings(): what comes back out of the browser is clamped (B10) ──
 const { SKINS, settings, mouthStep, MOUTH } = require('./booth-core.js')
-eq(settings(null), { skin:null, pose:1, at:12, hold:160, smooth:30, bob:4, lean:4 }, 'nothing saved: the defaults')
+eq(settings(null), { skin:null, pose:1, at:12, hold:160, smooth:30, bob:4, lean:4, up:0, x:0, size:100 }, 'nothing saved: the defaults')
+eq([settings({ up:-900, x:999, size:10 }).up, settings({ up:-900, x:999, size:10 }).x, settings({ up:-900, x:999, size:10 }).size], [-300, 200, 50],
+   'a position off the table is pulled back onto it, and nobody shrinks to nothing')
 eq(settings({ skin:'HPCS', pose:9, at:-5, hold:'250', smooth:200, bob:'x', lean:null }),
-   { skin:'HPCS', pose:4, at:2, hold:250, smooth:90, bob:4, lean:4 }, 'out of range is clamped, rubbish is the default')
+   { skin:'HPCS', pose:4, at:2, hold:250, smooth:90, bob:4, lean:4, up:0, x:0, size:100 }, 'out of range is clamped, rubbish is the default')
 eq(settings({ skin:'nobody-drew-this' }).skin, null, 'a skin that is not on the shelf is no skin (the silhouette)')
 eq(SKINS.every(s => s.key && s.label && /\/$/.test(s.dir)), true, 'every skin has a key, a name and a folder')
 

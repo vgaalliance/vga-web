@@ -44,6 +44,12 @@
     smooth: { def: 30,  min: 0,  max: 90 },     // % of the last level kept: higher = steadier, slower
     bob:    { def: 4,   min: 0,  max: 10 },     // idle breathing, 0 = still
     lean:   { def: 4,   min: 0,  max: 10 },     // lean while talking, 0 = upright
+    // where they stand in their spot, set by the commentator (Castle, 2026-12-03:
+    // a big head like SpongeBob's floats at eye level, so each person moves
+    // their own). Pixels on the 1920×1080 table; size in %.
+    up:     { def: 0,   min: -300, max: 300 },  // + higher, − lower
+    x:      { def: 0,   min: -200, max: 200 },  // + right, − left
+    size:   { def: 100, min: 50,   max: 150 },
   }
   function settings(raw){
     const out = {}
