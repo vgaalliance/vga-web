@@ -28,6 +28,11 @@
                 (?a= ?b= ?c= put a skin key in each seat, to tune a skin's fit)
                 lining the source up in OBS with nobody signed in
     ?bg=<url>   a photo of the table instead of the drawn wall and desk (B12)
+    ?bare=1     ONLY the people, on a see-through background: no wall, desk,
+                chairs or name plates (add &names=1 to keep the plates). For
+                laying the avatars over your own booth picture in OBS
+    ?seat=pbp   only that seat (pbp · colour · guest), centred in the frame, so
+                each commentator can be their own source and moved on its own
 -->
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +54,8 @@
   #photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
   #stage.photo #photo{display:block}
   #stage.photo #wall,#stage.photo #desk{display:none}
+  #stage.bare #wall,#stage.bare #photo,#stage.bare #desk,#stage.bare .chair{display:none}
+  #stage.bare:not(.names) #plates{display:none}
 
   /* ── a seat: the chair, the person, the away card ── */
   .seat{position:absolute;top:0;width:620px;height:1080px;margin-left:-310px}
@@ -114,6 +121,11 @@
     bg: q.get('bg') || null,
     seats: BoothCore.SEATS.map((s, i, all) => ({ ...s, x: X[s.key] || Math.round(1920 * (i + 1) / (all.length + 1)) })),
   }
+  // ?seat=<key>: one commentator per source, in the middle of the frame
+  const ONE = q.get('seat')
+  if(ONE && BoothCore.SEATS.some(s => s.key === ONE)) TABLE.seats = TABLE.seats.filter(s => s.key === ONE).map(s => ({ ...s, x: 960 }))
+  if(q.has('bare')) $('stage').classList.add('bare')
+  if(q.has('names')) $('stage').classList.add('names')
   // Skins: four poses, mouth shut and open (p1.png … p4-open.png), the C16
   // format. A skin that is not on this list draws as a silhouette, never blank.
   // the shelf is booth-core.js's, shared with the booth page's picker
@@ -135,7 +147,7 @@
     seat.className = 'seat'; seat.style.left = t.x + 'px'
     seat.innerHTML = '<div class="chair"></div><div class="av"><div class="bob"><div class="lean"></div></div></div><div class="away-card">BACK IN A SEC</div>'
     // which way "toward the middle" is for this seat: left of centre leans right, right leans left
-    seat.querySelector('.av').style.setProperty('--dir', t.x < 900 ? 1 : t.x > 1020 ? -1 : 0)
+    seat.querySelector('.av').style.setProperty('--dir', (X[t.key] ?? t.x) < 900 ? 1 : (X[t.key] ?? t.x) > 1020 ? -1 : 0)   // the table's own spot, even when ?seat= centres it
     $('seats').appendChild(seat)
     const plate = document.createElement('div')
     plate.className = 'plate'; plate.style.left = t.x + 'px'
