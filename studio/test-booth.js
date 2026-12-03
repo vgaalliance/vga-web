@@ -43,5 +43,43 @@ eq(/lead/.test(whyNot(watcher)), true, 'and who to ask')
 eq(lostSeat('pbp', { name:'XANDER' }), 'XANDER sat in play-by-play a moment before you. Pick another seat.', 'losing a seat names who won it (B6)')
 eq(lostSeat('nope', null), 'Somebody sat in that seat a moment before you. Pick another seat.', 'never a crash on a missing winner')
 
+// ── settings(): what comes back out of the browser is clamped (B10) ──
+const { SKINS, settings, mouthStep, MOUTH } = require('./booth-core.js')
+eq(settings(null), { skin:null, pose:1, at:12, hold:160, smooth:30, bob:4, lean:4 }, 'nothing saved: the defaults')
+eq(settings({ skin:'HPCS', pose:9, at:-5, hold:'250', smooth:200, bob:'x', lean:null }),
+   { skin:'HPCS', pose:4, at:2, hold:250, smooth:90, bob:4, lean:4 }, 'out of range is clamped, rubbish is the default')
+eq(settings({ skin:'nobody-drew-this' }).skin, null, 'a skin that is not on the shelf is no skin (the silhouette)')
+eq(SKINS.every(s => s.key && s.label && /\/$/.test(s.dir)), true, 'every skin has a key, a name and a folder')
+
+// ── mouthStep(): the mouth, block by block ──
+const run = (levels, cfg, dt = 23) => { let st = null, t = 0; const out = []
+  for(const lv of levels){ st = mouthStep(st, lv, t, cfg); out.push({ t, open: st.open, send: st.send }); t += dt }
+  return out }
+const quiet = Array(10).fill(0), loud = Array(10).fill(40)
+let r = run([...quiet, ...loud, ...quiet, ...quiet], { smooth:0 })
+eq(r.slice(0, 10).every(x => !x.open), true, 'silence: the mouth stays shut')
+eq(r[10].open, true, 'a loud block opens it at once')
+eq(r[10].send, true, 'and the change is sent')
+const shutAt = r.findIndex((x, i) => i > 19 && !x.open)
+eq(shutAt * 23 - 19 * 23 >= 160, true, 'after the talking stops it stays open for the hold, then shuts')
+// while open, re-sent at least every 200ms (the table gives up at 700ms)
+r = run(Array(100).fill(40), { smooth:0 })
+const sends = r.filter(x => x.send).map(x => x.t)
+eq(sends.slice(1).every((t, i) => t - sends[i] <= MOUTH.openEvery + 23), true, 'an open mouth is re-sent every 200ms')
+eq(MOUTH.openEvery * 3 <= MOUTH.tableTimeout + 100, true, 'so three re-sends fit inside the table\'s 700ms shut-off')
+// while shut, a heartbeat every 1.5s, never a flood
+r = run(Array(200).fill(0), { smooth:0 })
+eq(r.filter(x => x.send).length <= 4, true, 'a shut mouth is only re-sent every 1.5s')
+// a flapping level never sends faster than every 100ms
+r = run(Array(60).fill(0).map((_, i) => i % 2 ? 40 : 0), { smooth:0, hold:60 }, 10)
+const s2 = r.filter(x => x.send).map(x => x.t)
+eq(s2.slice(1).every((t, i) => t - s2[i] >= MOUTH.minGap), true, 'a flapping mic never sends closer than 100ms apart')
+// smoothing: one click is not speech
+r = run([0, 0, 0, 40, 0, 0, 0], { smooth:80, at:12 })
+eq(r.some(x => x.open), false, 'with smoothing, a single click does not open the mouth')
+// the threshold is the line on the meter
+eq(run([20, 20], { smooth:0, at:30 }).some(x => x.open), false, 'under the line: shut')
+eq(run([20, 20], { smooth:0, at:15 }).some(x => x.open), true, 'over the line: open')
+
 console.log(bad ? `\n${bad} of ${n} FAILED` : `booth: ${n} assertions passed`)
 process.exit(bad ? 1 : 0)

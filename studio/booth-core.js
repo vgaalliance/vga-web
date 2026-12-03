@@ -16,6 +16,61 @@
   ]
   const isSeat = k => SEATS.some(s => s.key === k)
 
+  // The skin shelf (B9): four poses, each mouth-shut and mouth-open
+  // (p1.png … p4-open.png). A skin is a drawing somebody made, so the shelf
+  // grows one set at a time. A key that is not here draws as a silhouette.
+  const SKINS = [
+    { key: 'HPCS', label: '1HP',  dir: 'assets/hosts/HPCS/' },
+  ]
+  const skinOf = k => SKINS.find(s => s.key === k) || null
+
+  /* The commentator's settings (B10), with the range each one may take. Saved
+     in the browser, so anything read back is clamped here: a value from an
+     older page, or typed into devtools, can never put a strange number on air. */
+  const SETTINGS = {
+    skin:   { def: null },
+    pose:   { def: 1,   min: 1,  max: 4 },
+    at:     { def: 12,  min: 2,  max: 60 },     // the mic level the mouth opens at (the meter's 0–60 scale, as C16)
+    hold:   { def: 160, min: 60, max: 600 },    // ms the mouth stays open after the last loud moment
+    smooth: { def: 30,  min: 0,  max: 90 },     // % of the last level kept: higher = steadier, slower
+    bob:    { def: 4,   min: 0,  max: 10 },     // idle breathing, 0 = still
+    lean:   { def: 4,   min: 0,  max: 10 },     // lean while talking, 0 = upright
+  }
+  function settings(raw){
+    const out = {}
+    for(const [k, r] of Object.entries(SETTINGS)){
+      const v = raw ? raw[k] : undefined
+      if(k === 'skin'){ out.skin = skinOf(v) ? v : null; continue }
+      const n = Math.round(Number(v))
+      out[k] = Number.isFinite(n) && v !== null && v !== '' ? Math.min(r.max, Math.max(r.min, n)) : r.def
+    }
+    return out
+  }
+
+  /* THE MOUTH, one audio block at a time (B10). No page, no clock of its own:
+     the caller hands it the block's level (0–60) and the time, and it says
+     whether the mouth is open and whether to send.
+       · smoothing: the level is averaged with the last one, so one click does
+         not flap the mouth
+       · hold: once loud, the mouth stays open `hold` ms, so it does not shut
+         between syllables
+       · sending: on a change (never closer than 100ms), then AGAIN every 200ms
+         while open and every 1.5s while shut. The table shuts any mouth it has
+         not heard about for 700ms, so a lost "shut" can never leave somebody
+         talking — and an open mouth is re-sent well inside that window. */
+  const MOUTH = { minGap: 100, openEvery: 200, shutEvery: 1500, tableTimeout: 700 }
+  function mouthStep(st, level, now, cfg){
+    const s = st || { level: 0, loudAt: -1e9, open: false, sentAt: -1e9 }
+    const c = settings(cfg)
+    const lv = s.level * (c.smooth / 100) + level * (1 - c.smooth / 100)
+    const loudAt = lv >= c.at ? now : s.loudAt
+    const want = now - loudAt < c.hold
+    let open = s.open, send = false
+    if(want !== s.open && now - s.sentAt >= MOUTH.minGap){ open = want; send = true }
+    else if(now - s.sentAt >= (s.open ? MOUTH.openEvery : MOUTH.shutEvery)) send = true
+    return { level: lv, loudAt, open, sentAt: send ? now : s.sentAt, send }
+  }
+
   /* Who sits where, from everybody present (presence states).
      · One person with two tabs open counts once: their NEWEST state.
      · Two people on one seat: the EARLIER `since` wins; a tie goes to the lower
@@ -70,7 +125,7 @@
     return (winner && winner.name ? winner.name : 'Somebody') + ' sat in ' + where + ' a moment before you. Pick another seat.'
   }
 
-  const api = { SEATS, seating, seatRows, whyNot, lostSeat }
+  const api = { SEATS, SKINS, skinOf, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
   if(typeof module !== 'undefined' && module.exports) module.exports = api
   else root.BoothCore = api
 })(typeof window !== 'undefined' ? window : globalThis)

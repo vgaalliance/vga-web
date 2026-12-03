@@ -80,7 +80,30 @@
   .signin{padding:30px 0 10px}
   .signin button{font-size:24px;padding:10px 24px}
   .signin p{color:var(--gdim);font-size:18px;max-width:640px;line-height:1.35}
-  @media (max-width:760px){ .seats{grid-template-columns:1fr} body{padding:18px} }
+  .look{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start}
+  .meav{position:relative;width:240px;height:300px;border:2px solid var(--gdim);overflow:hidden;
+    background:radial-gradient(ellipse 60% 70% at 50% 60%,#5C3CB4,#2A1A5E)}
+  .meav .fr{position:absolute;left:50%;top:18px;height:420px;width:auto;transform:translateX(-50%);visibility:hidden;transition:transform .07s}
+  .meav .fr.vis{visibility:visible}
+  .meav .fr[data-k=any]{opacity:.5}
+  .meav.talk .fr{transform:translateX(-50%) translateY(-5px)}
+  .meav .tag{position:absolute;left:8px;bottom:6px;font-size:16px;color:#fff;text-shadow:none;background:rgba(0,0,0,.45);padding:0 6px}
+  .tiles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  button.tile{padding:4px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px}
+  button.tile::before,button.tile::after{content:none}
+  button.tile img{height:84px;width:76px;object-fit:cover;object-position:50% 0;background:#2A1A5E}
+  button.tile .sil{height:84px;width:76px;display:flex;align-items:center;justify-content:center;background:#2A1A5E;color:var(--gdim);font-size:16px}
+  button.tile.on{background:var(--g);color:var(--bg);text-shadow:none}
+  .slide{display:grid;grid-template-columns:230px 1fr 70px;gap:12px;align-items:center;margin:6px 0}
+  .slide .lbl{margin:0}
+  .slide output{color:var(--g);text-align:right}
+  input[type=range]{width:100%;accent-color:var(--g)}
+  .meter{position:relative;height:22px;border:2px solid var(--gdim);margin:12px 0 4px;background:#000}
+  .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--gdim)}
+  .meter.open i{background:var(--g);box-shadow:0 0 12px rgba(58,255,110,.6)}
+  .meter b{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  button.active{background:var(--g);color:var(--bg);text-shadow:none}
+  @media (max-width:760px){ .seats{grid-template-columns:1fr} body{padding:18px} .look{grid-template-columns:1fr} .slide{grid-template-columns:1fr 70px} .slide .lbl{grid-column:1/-1} }
 </style>
 </head>
 <body>
@@ -116,6 +139,27 @@
   <div class="sec">
     <h4>YOUR SEAT</h4>
     <div class="seats" id="seats"></div>
+  </div>
+  <div class="sec">
+    <h4>YOUR LOOK</h4>
+    <div class="look">
+      <div class="meav" id="meAv"><div id="meFr"></div><span class="tag">YOU · PREVIEW</span></div>
+      <div>
+        <div class="lbl">SKIN</div><div class="tiles" id="skins"></div>
+        <div class="lbl">POSE · KEYS 1–4</div><div class="tiles" id="poses"></div>
+        <div class="slide"><span class="lbl">BREATHING</span><input type="range" id="sBob" min="0" max="10"><output id="oBob"></output></div>
+        <div class="slide"><span class="lbl">LEAN WHEN TALKING</span><input type="range" id="sLean" min="0" max="10"><output id="oLean"></output></div>
+      </div>
+    </div>
+  </div>
+  <div class="sec">
+    <h4>MIC</h4>
+    <button id="micBtn" onclick="mic()">Mic: off</button>
+    <div class="meter" id="meter"><i id="lvl"></i><b id="mark"></b></div>
+    <div class="hint" id="micHint">Turn the mic on and talk. Drag MOUTH OPENS AT until the room's noise stays left of the yellow line. Your voice still goes through Discord: this only moves the mouth.</div>
+    <div class="slide"><span class="lbl">MOUTH OPENS AT</span><input type="range" id="sAt" min="2" max="60"><output id="oAt"></output></div>
+    <div class="slide"><span class="lbl">HOLD OPEN (MS)</span><input type="range" id="sHold" min="60" max="600" step="10"><output id="oHold"></output></div>
+    <div class="slide"><span class="lbl">STEADINESS</span><input type="range" id="sSmooth" min="0" max="90" step="5"><output id="oSmooth"></output></div>
   </div>
   <div class="sec" id="away" hidden>
     <h4>AT THE DESK</h4>
@@ -202,7 +246,8 @@ function connect(){
     .subscribe(st => { linked = st === 'SUBSCRIBED'; if(linked && mine) send(); render() })
 }
 function send(){
-  return ch.track({ id: me.id, name: me.name, seat: mine.seat, since: mine.since, away: !!mine.away, skin: null, pose: 1 })
+  return ch.track({ id: me.id, name: me.name, seat: mine.seat, since: mine.since, away: !!mine.away,
+                    skin: SET.skin, pose: SET.pose, bob: SET.bob, lean: SET.lean })
 }
 // A seat I asked for went to somebody who asked first: say so, and stand me up.
 // Judged only once my own claim is in the list, so a sync from before it
@@ -225,12 +270,96 @@ function sit(key){
   mine = { seat: key, since: Date.now(), away: false }        // a new seat is a new claim: a new time
   send(); render()
 }
-function standUp(){ if(mine && ch){ mine = null; ch.untrack() } render() }
+function standUp(){ if(mine && ch){ mouth(false); mine = null; ch.untrack() } render() }
 function toggleAway(){
   if(!mine) return
   mine.away = !mine.away
+  if(mine.away) mouth(false)                                 // away = the mouth held shut (B8)
   send(); render()                                           // the same time: stepping away never costs the seat
 }
+// ── the look and the mic (B9, B10) ──────────────────────────────────────────────
+// Saved in this browser, so a commentator sets it once per computer. Read back
+// through BoothCore.settings(), which clamps anything odd.
+let SET = BoothCore.settings((() => { try{ return JSON.parse(localStorage.getItem('vga.booth.settings') || 'null') }catch(e){ return null } })())
+function saveSet(patch){
+  SET = BoothCore.settings({ ...SET, ...patch })
+  try{ localStorage.setItem('vga.booth.settings', JSON.stringify(SET)) }catch(e){}
+  if(mine && ch) send()                                      // the table redraws from presence
+  drawLook()
+}
+// the mouth on the table: only while seated, never while away
+function mouth(open){
+  if(!ch || !mine || !me) return
+  ch.send({ type:'broadcast', event:'m', payload:{ k: me.id, o: !!open && !mine.away } })
+}
+const SLIDERS = [['sBob','bob','oBob'], ['sLean','lean','oLean'], ['sAt','at','oAt'], ['sHold','hold','oHold'], ['sSmooth','smooth','oSmooth']]
+function drawLook(){
+  const sk = BoothCore.skinOf(SET.skin)
+  $('skins').innerHTML = [{ key: null, label: 'None' }, ...BoothCore.SKINS].map(k =>
+    `<button class="tile ${SET.skin === k.key ? 'on' : ''}" onclick='saveSet({ skin: ${JSON.stringify(k.key)} })'>` +
+    (k.dir ? `<img src="${k.dir}p1.png" alt="">` : '<span class="sil">SILHOUETTE</span>') + `${esc(k.label)}</button>`).join('')
+  $('poses').innerHTML = sk ? [1, 2, 3, 4].map(n =>
+    `<button class="tile ${SET.pose === n ? 'on' : ''}" onclick="saveSet({ pose: ${n} })"><img src="${sk.dir}p${n}.png" alt="">${n}</button>`).join('')
+    : '<span class="hint">Pick a skin to choose a pose.</span>'
+  for(const [id, k, o] of SLIDERS){ $(id).value = SET[k]; $(o).textContent = SET[k] }
+  $('mark').style.left = (SET.at / 60 * 100) + '%'
+  // the preview: the same frames the table draws
+  const want = sk ? sk.key : '-'
+  if($('meFr').dataset.skin !== want){
+    $('meFr').dataset.skin = want
+    $('meFr').innerHTML = sk
+      ? [1, 2, 3, 4].flatMap(p => ['p' + p, 'p' + p + '-open']).map(k => `<img class="fr" data-k="${k}" src="${sk.dir}${k}.png" alt="">`).join('')
+      : '<img class="fr vis" data-k="any" src="assets/avatar-blank-left.png" alt="">'
+  }
+  previewMouth(MST ? MST.open : false)
+}
+function previewMouth(open){
+  $('meAv').classList.toggle('talk', open)
+  if(!BoothCore.skinOf(SET.skin)) return
+  const k = 'p' + SET.pose + (open ? '-open' : '')
+  $('meFr').querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
+}
+for(const [id, k, o] of SLIDERS){
+  $(id).addEventListener('input', () => { $(o).textContent = $(id).value; if(k === 'at') $('mark').style.left = ($(id).value / 60 * 100) + '%' })
+  $(id).addEventListener('change', () => saveSet({ [k]: +$(id).value }))     // saved (and sent) once, on release
+}
+addEventListener('keydown', e => {
+  if(!/^[1-4]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return
+  if(BoothCore.skinOf(SET.skin)) saveSet({ pose: +e.key })
+})
+// The mic. Measured on an AUDIO callback, never a timer: a browser freezes
+// timers in a background tab, and a commentator is looking at Discord, not at
+// this page (the same reason as the verdict split's host mic, C16). Each block
+// goes through BoothCore.mouthStep(), which decides open / shut and when to send.
+let MIC = null, MST = null
+async function mic(){
+  if(MIC){ MIC.stop(); MIC = null; MST = null; mouth(false); previewMouth(false)
+           $('micBtn').textContent = 'Mic: off'; $('micBtn').classList.remove('active'); $('lvl').style.width = '0'; return }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:true, autoGainControl:false } })
+    const ac = new AudioContext(), src = ac.createMediaStreamSource(stream)
+    const proc = ac.createScriptProcessor(1024, 1, 1)
+    proc.onaudioprocess = ev => {
+      const x = ev.inputBuffer.getChannelData(0); let sum = 0
+      for(let i = 0; i < x.length; i++) sum += x[i] * x[i]
+      const level = Math.min(60, Math.sqrt(sum / x.length) * 300)      // 0–60, the slider's scale (C16's)
+      const was = MST && MST.open
+      MST = BoothCore.mouthStep(MST, level, performance.now(), SET)
+      if(MST.send) mouth(MST.open)
+      if(MST.open !== was) previewMouth(MST.open)
+      $('lvl').style.width = (Math.min(60, MST.level) / 60 * 100) + '%'
+      $('meter').classList.toggle('open', MST.open)
+    }
+    src.connect(proc); proc.connect(ac.destination)   // a processor only runs while connected; it outputs silence
+    MIC = { stop(){ proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); ac.close() } }
+    $('micBtn').textContent = 'Mic: on'; $('micBtn').classList.add('active')
+    $('micHint').textContent = 'Mic on. Keep this tab open: it keeps working behind Discord. The table follows your mouth while you are in a seat.'
+  }catch(e){ say('The mic did not start: ' + (e && e.message || e) + '. Allow the microphone for this page and press Mic again.', 'warn') }
+}
+window.saveSet = saveSet; window.mic = mic
+drawLook()
+
 window.sit = sit; window.standUp = standUp; window.toggleAway = toggleAway; window.signIn = signIn; window.signOut = signOut
 
 // ── drawing ────────────────────────────────────────────────────────────

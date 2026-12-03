@@ -13,12 +13,13 @@
 
   What arrives, and how:
     · PRESENCE — one entry per commentator, keyed by their Discord id. The
-      state is { seat, name, skin, pose, away, since }. Presence drops a
+      state is { seat, name, skin, pose, away, since, bob, lean } (bob and
+      lean 0–10, the posture sliders). Presence drops a
       person when their tab closes, so an empty seat needs no "leave" message
       (B7). Two people claiming one seat: the earlier `since` wins and the
       other is simply not drawn (the booth page refuses them in words, B6).
     · BROADCAST 'm' — { k: discord id, o: true | false }, the mouth. The
-      booth page re-sends an open mouth at least every 250ms while it stays
+      booth page re-sends an open mouth every 200ms while it stays
       open, so this page shuts any mouth it has not heard about for 700ms:
       a lost "close" can never leave somebody talking forever.
 
@@ -59,6 +60,13 @@
   .av .fr.vis{visibility:visible}
   .av .fr[data-k=any]{opacity:.5}                            /* no skin: a soft silhouette, not a black hole */
   .av.talk .fr{transform:translateX(-50%) translateY(-8px)}      /* the PNGtuber hop, as on the verdict split (C16) */
+  /* posture (B10): .bob breathes all the time, .lean tips toward the middle of
+     the table while talking. Both are set per person from the booth page (0–10). */
+  .bob,.lean{position:absolute;inset:0}
+  .bob{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
+  @keyframes breathe{50%{transform:translateY(calc(var(--bob,0) * 1px)) scaleY(calc(1 + var(--bob,0) * .0012))}}
+  .lean{transform-origin:50% 92%;transition:transform .28s ease-out}
+  .av.talk .lean{transform:rotate(calc(var(--lean,0) * var(--dir,0) * .45deg)) scale(calc(1 + var(--lean,0) * .004))}
   .seat.away .av{filter:grayscale(1) brightness(.6);opacity:.45}
   .away-card{position:absolute;left:50%;top:430px;transform:translate(-50%,10px) rotate(-3deg);opacity:0;transition:.3s;
     background:#FFD84A;color:#2A1A55;font-size:52px;letter-spacing:3px;padding:6px 26px 2px;white-space:nowrap;
@@ -107,7 +115,8 @@
   }
   // Skins: four poses, mouth shut and open (p1.png … p4-open.png), the C16
   // format. A skin that is not on this list draws as a silhouette, never blank.
-  const SKINS = { HPCS: 'assets/hosts/HPCS/' }
+  // the shelf is booth-core.js's, shared with the booth page's picker
+  const SKINS = Object.fromEntries(BoothCore.SKINS.map(k => [k.key, k.dir]))
   const NOSKIN = 'assets/avatar-blank-left.png'
   const MOUTH_TIMEOUT = 700
 
@@ -123,27 +132,35 @@
   for(const t of TABLE.seats){
     const seat = document.createElement('div')
     seat.className = 'seat'; seat.style.left = t.x + 'px'
-    seat.innerHTML = '<div class="chair"></div><div class="av"></div><div class="away-card">BACK IN A SEC</div>'
+    seat.innerHTML = '<div class="chair"></div><div class="av"><div class="bob"><div class="lean"></div></div></div><div class="away-card">BACK IN A SEC</div>'
+    // which way "toward the middle" is for this seat: left of centre leans right, right leans left
+    seat.querySelector('.av').style.setProperty('--dir', t.x < 900 ? 1 : t.x > 1020 ? -1 : 0)
     $('seats').appendChild(seat)
     const plate = document.createElement('div')
     plate.className = 'plate'; plate.style.left = t.x + 'px'
     plate.innerHTML = `<div class="nm"></div><div class="rl">${t.label}</div>`
     $('plates').appendChild(plate)
-    S[t.key] = { seat, plate, av: seat.querySelector('.av'), who: null, skin: undefined }
+    S[t.key] = { seat, plate, av: seat.querySelector('.av'), fr: seat.querySelector('.lean'), who: null, skin: undefined }
   }
 
   const mouth = {}            // discord id → { open, at }
   let sitting = {}            // seat key → the winning presence state
 
+  // A skin change mid-show LOADS the new set first and swaps in one go, so the
+  // seat never shows half a person or a blank frame. A newer change wins.
   function frames(s, skin){
     if(s.skin === skin) return
     s.skin = skin
     const dir = SKINS[skin]
-    s.av.innerHTML = dir
+    const imgs = dir
       // all eight in the page at once: a mouth flap is a visibility swap, nothing to load mid-word
-      ? [1, 2, 3, 4].flatMap(p => ['p' + p, 'p' + p + '-open'])
-          .map(k => `<img class="fr" data-k="${k}" src="${dir}${k}.png" alt="">`).join('')
-      : `<img class="fr vis" data-k="any" src="${NOSKIN}" alt="">`
+      ? [1, 2, 3, 4].flatMap(p => ['p' + p, 'p' + p + '-open']).map(k => { const i = new Image(); i.className = 'fr'; i.dataset.k = k; i.src = dir + k + '.png'; return i })
+      : [Object.assign(new Image(), { className: 'fr vis', src: NOSKIN })]
+    if(!dir) imgs[0].dataset.k = 'any'
+    Promise.all(imgs.map(i => i.decode().catch(() => {}))).then(() => {
+      if(s.skin !== skin) return
+      s.fr.replaceChildren(...imgs); draw()
+    })
   }
 
   function draw(){
@@ -160,8 +177,11 @@
       const m = mouth[p.id]
       const open = !p.away && !!m && m.open && now - m.at < MOUTH_TIMEOUT      // stepped away = mouth held shut (B8)
       s.av.classList.toggle('talk', open)
+      const set = BoothCore.settings(p)
+      s.av.style.setProperty('--bob', (set.bob * .8).toFixed(1))
+      s.av.style.setProperty('--lean', set.lean)
       if(SKINS[p.skin]){
-        const k = 'p' + (Math.min(4, Math.max(1, p.pose | 0)) || 1) + (open ? '-open' : '')
+        const k = 'p' + set.pose + (open ? '-open' : '')
         s.av.querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
       }
     }
