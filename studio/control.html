@@ -2466,10 +2466,17 @@ window.csHome=()=>{
    Four poses, mouth shut / open, drawn in the host's window on the split. The
    same brand list lives in contender-verdict.html (HOSTS): a brand missing
    there draws nothing even if these buttons send. */
-const HOST_AVATARS = ['HPCS']
+const HOST_AVATARS = ['HPCS', 'CCS']
+// each brand's four poses, in key order 1-4 (the files are p1..p4 in assets/hosts/<brand>/)
+const HOST_POSES = {
+  HPCS: ['Head scratch', 'Thumbs up', 'Thinking', 'Point down'],
+  CCS:  ['Head scratch', 'Thumbs up', 'Thinking', 'Hands folded'],
+}
 const CSHOST = { on: true, pose: 1 }
 const csHostUI = () => {
   const has = !!CSN.brand && HOST_AVATARS.includes(CSN.brand)
+  const names = HOST_POSES[CSN.brand] || HOST_POSES.HPCS
+  document.querySelectorAll('.cshp').forEach(b => { b.textContent = b.dataset.p + ' · ' + names[+b.dataset.p - 1] })
   const sec = document.getElementById('csHostSec'); if(sec) sec.style.display = has ? '' : 'none'
   const t = document.getElementById('csHostTgl'); if(t){ t.textContent = 'Avatar: ' + (CSHOST.on ? 'ON' : 'OFF'); t.classList.toggle('active', CSHOST.on) }
   document.querySelectorAll('.cshp').forEach(b => b.classList.toggle('active', +b.dataset.p === CSHOST.pose))
