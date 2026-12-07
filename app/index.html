@@ -3634,6 +3634,9 @@ button.fx-ban:focus-visible{outline:2px solid #F5C842;outline-offset:-2px}
 .sheet .by .when{font-family:'Space Mono',monospace;font-size:8.5px;letter-spacing:.1em;
   text-transform:uppercase;color:#8F86AF;margin-left:auto}
 .sheet .body p{font-size:16px;line-height:1.62;color:#DAD5EC;margin:14px 18px 0}
+.sheet .body blockquote{margin:14px 18px 0;padding:2px 0 2px 14px;border-left:3px solid #8b6cf0;font-size:16px;line-height:1.62;color:#EDEAF7;font-style:italic}
+.sheet .body blockquote .qw{display:block;font-style:normal;font-size:13px;color:#A9A3C2;margin-top:4px}
+.sheet .body .sm{font-size:13px;color:#A9A3C2}
 
 /* THE RESULTS BLOCK inside a story. A news post carrying an event_id is a
    results post, and this is the card it opens into: one line per finished
@@ -8291,10 +8294,35 @@ async function renderArticle(id){
     + '<h3 class="head">'+esc(n.headline)+'</h3>'
     + '<div class="by"><span class="av2"></span><span class="who">'+esc(n.reporter || 'UBA')+'</span>'
     + '<span class="when">'+esc(dstr(n.posted_at))+'</span></div>'
-    + '<div class="body">' + paras.map(function(t){ return '<p>'+esc(t)+'</p>'; }).join('') + '</div>'
+    + '<div class="body">' + storyHTML(paras) + '</div>'
     + (n.event_id ? '<div id="art-res"></div>' : '')
     + '<div class="foot">VGA Esports</div>';
   if(n.event_id) loadArticleResults(n.event_id, 'art-res');
+}
+
+/* A story's body is Discord markdown (the news post IS the Discord post):
+   "> " lines are the quote, its "> -# — who" line says who said it, "**x**"
+   is bold and "-# " is a small line. Everything is escaped first, then only
+   those four marks are turned into markup -- never raw HTML from a body. */
+function storyHTML(paras){
+  var out = [], q = null;
+  function inl(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/&lt;@!?\d+&gt;/g, '').replace(/&lt;@&amp;\d+&gt;/g, ''); }
+  paras.forEach(function(t){
+    t = t.trim();
+    if(/^>\s?/.test(t)){
+      var line = t.replace(/^>\s?/, '');
+      if(!q){ q = { words: [], who: '' }; out.push(q); }
+      if(/^-#\s?/.test(line)) q.who = line.replace(/^-#\s?/, '');
+      else q.words.push(line);
+      return;
+    }
+    q = null;
+    if(/^-#\s?/.test(t)) out.push('<p class="sm">' + inl(t.replace(/^-#\s?/, '')) + '</p>');
+    else out.push('<p>' + inl(t) + '</p>');
+  });
+  return out.map(function(x){
+    return typeof x === 'string' ? x : '<blockquote>' + inl(x.words.join(' ')) + (x.who ? '<span class="qw">' + inl(x.who) + '</span>' : '') + '</blockquote>';
+  }).join('');
 }
 
 /* ── THE RESULTS A STORY OPENS INTO ───────────────────────────────────
