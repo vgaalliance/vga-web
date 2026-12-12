@@ -668,6 +668,16 @@
         <button onclick="matchTimer(180)">▶ 3:00</button>
         <button class="hide" onclick="hideTimer()">Hide timer</button>
       </div>
+      <!-- AUTO ROUNDS (solo leagues). With the box ticked, one press of a timer button runs the
+           whole fight: round, 1:00 break, round ... and the clock takes itself off for the last
+           15 seconds. Untick it and the timer buttons are plain timers again. -->
+      <div class="row only-uba" style="margin-bottom:10px">
+        <span class="kitlbl">AUTO</span>
+        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="autoRounds" checked onchange="autoRoundsSet(this.checked)"> Auto rounds</label>
+        <button id="autoRdsBtn" onclick="autoRoundsFlip()" title="How many rounds this fight is. Set from the card when you arm a bout; press to change.">3 rounds</button>
+        <button class="hide" onclick="autoRoundsStop(true)">■ Stop auto</button>
+        <span id="autoSays" style="color:var(--gdim);font-size:16px"></span>
+      </div>
     </div>
     <!-- GROUPED IN SHOW ORDER (Castle, 2026-10-24), the same way the standby
          views were: what runs all fight, then what you fire to promote, then
@@ -1705,8 +1715,58 @@ window.fireNextEvent=async(scope='all')=>{
 }
 window.hideNextEvent=()=>send({type:'nextev', show:false})
 
-window.matchTimer=secs=>send({type: isSolo()?'clocktimer':'matchtimer', secs})
-window.hideTimer=()=>send({type: isSolo()?'clocktimer':'matchtimer', on:false})
+window.matchTimer=secs=>{ if(isSolo() && AUTO.on){ autoRoundsStart(secs); return }
+  send({type: isSolo()?'clocktimer':'matchtimer', secs}) }
+window.hideTimer=()=>{ autoRoundsStop(false); send({type: isSolo()?'clocktimer':'matchtimer', on:false}) }
+
+/* AUTO ROUNDS — one press runs the fight (Castle, 2026-12-12).
+   Every fight is 3 rounds with 1:00 breaks; a 5-round fight is read off the card
+   (matches.scheduled_rounds, else a title fight is 5) when the bout is armed.
+   Pressing a timer button starts at the round the ROUND buttons show, so a fight
+   can be picked up mid-way: press round 2, then the timer.
+   The deck keeps the schedule by the wall clock (a deadline, checked 4x a second),
+   never by counting ticks, so a throttled background tab cannot drift it.
+   LAST 15 SECONDS of the last round: the fight clock takes itself off air. */
+const AUTO = { on: localStorage.getItem('vga.autoRounds') !== '0', total: 3, run: null, tick: 0, hidClock: false }
+const AUTO_BREAK = 60, AUTO_OFF_AT = 15
+function autoSay(t){ const el=document.getElementById('autoSays'); if(el) el.textContent=t||'' }
+function autoDraw(){ const b=document.getElementById('autoRdsBtn'); if(b) b.textContent=AUTO.total+' rounds'
+  const c=document.getElementById('autoRounds'); if(c) c.checked=AUTO.on }
+window.autoRoundsSet=on=>{ AUTO.on=!!on; localStorage.setItem('vga.autoRounds', on?'1':'0'); if(!on) autoRoundsStop(false); autoDraw()
+  autoSay(on?'':'off: the timer buttons are plain timers') }
+window.autoRoundsFlip=()=>{ AUTO.total = AUTO.total===3 ? 5 : 3; autoDraw() }
+// called by ARM: the card decides the length, and a new bout always starts clean
+function autoRoundsArm(b){ autoRoundsStop(false)
+  AUTO.total = (b && b.rounds) ? b.rounds : (b && b.title ? 5 : 3); autoDraw()
+  if(AUTO.hidClock && !window._clockOn) clockToggle()            // auto took the clock off for the last fight: put it back
+  AUTO.hidClock=false
+  if(MN.round!==1) mnRound(1)
+  autoSay(AUTO.on ? AUTO.total+' rounds. Press a timer to start.' : '') }
+window.autoRoundsStop=(say)=>{ if(AUTO.run){ clearInterval(AUTO.tick); AUTO.run=null; if(say) autoSay('stopped') } }
+function autoPhase(kind, round, secs){
+  AUTO.run = { kind, round, secs, ends: Date.now() + secs*1000, len: AUTO.run ? AUTO.run.len : secs, offDone:false }
+  if(kind==='round'){ mnRound(round) } else { send({type:'round', n:round, label:'BREAK'}) }
+  send({type:'clocktimer', secs})
+}
+function autoRoundsStart(secs){
+  clearInterval(AUTO.tick); AUTO.run=null
+  const r = Math.min(Math.max(MN.round||1, 1), AUTO.total)
+  autoPhase('round', r, secs); AUTO.run.len = secs
+  AUTO.tick = setInterval(autoTick, 250); autoTick()
+}
+function autoTick(){ const a=AUTO.run; if(!a) return
+  const left = Math.max(0, Math.ceil((a.ends - Date.now())/1000)), mm = Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+  const last = a.kind==='round' && a.round>=AUTO.total
+  autoSay(a.kind==='round' ? 'Round '+a.round+' of '+AUTO.total+' · '+mm+(last?' · clock leaves at 0:15':'') : 'Break · '+mm+' · round '+(a.round+1)+' next')
+  if(last && !a.offDone && left<=AUTO_OFF_AT){ a.offDone=true
+    if(window._clockOn){ clockToggle(); AUTO.hidClock=true } }
+  if(left>0) return
+  if(a.kind==='round'){
+    if(a.round>=AUTO.total){ clearInterval(AUTO.tick); AUTO.run=null; autoSay('Fight over · '+AUTO.total+' rounds done'); return }
+    const len=a.len; autoPhase('break', a.round, AUTO_BREAK); AUTO.run.len=len
+  } else { const len=a.len; autoPhase('round', a.round+1, len); AUTO.run.len=len }
+}
+setTimeout(autoDraw, 0)
 
 // slide the fight clock HUD in/out between bouts
 window._clockOn=true
@@ -2777,7 +2837,7 @@ window.addEventListener('hashchange',()=>{ if(location.hash==='#csdemo') csDemo(
 
 window.ubaLoadCard=async(ev)=>{
   const { data } = await sb.from('event_matches')
-    .select('match_id,bout_number,card_segment,weight_class,is_title_fight,title_name,status,method,fighter_a_name,fighter_b_name,winner_corner,off_record')
+    .select('match_id,bout_number,card_segment,weight_class,is_title_fight,title_name,status,method,fighter_a_name,fighter_b_name,winner_corner,off_record,scheduled_rounds')
     .eq('event_id',ev.id).order('bout_number')
   UBA.id=ev.id; UBA.name=ev.name; UBA.date=ev.event_date||null; UBA.armed=null
   // Results already in the DB pre-mark themselves — a mid-show deck reload
@@ -2787,6 +2847,7 @@ window.ubaLoadCard=async(ev)=>{
     a:r.fighter_a_name||'TBA', b:r.fighter_b_name||'TBA',
     wc:cap(r.weight_class||''),
     title:r.is_title_fight?(r.title_name||'TITLE FIGHT'):null,
+    rounds:r.scheduled_rounds||null,   // auto rounds reads this; null = 3, or 5 for a title fight
     method:r.method||null,
     off:!!r.off_record,   // Underground: shown with an OFF RECORD tag, never counted
     winner: /^(a|fighter_a)$/i.test(r.winner_corner||'')?'a'
@@ -2833,6 +2894,7 @@ function ubaDraw(){
 window.ubaArm=i=>{
   const b=UBA.bouts[i]; if(!b) return
   UBA.armed=i
+  autoRoundsArm(b)
   document.getElementById('mnBoutA').value=b.a
   document.getElementById('mnBoutB').value=b.b
   // Pre-fill the manual override too, so a late replacement is ONE field

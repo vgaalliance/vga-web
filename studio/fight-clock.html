@@ -1249,7 +1249,8 @@ function flipSwap(el, text){
     }
     // odds ride the same reveal, different words
     if(c.type==='clockodds'){ const d=c.d||{}; oddsReveal(d.l,d.r); return }
-    if(c.type==='round'){ flipSwap($('roundText'), 'ROUND '+c.n); return }
+    // label: the deck's auto rounds sends BREAK between rounds
+    if(c.type==='round'){ flipSwap($('roundText'), c.label || 'ROUND '+c.n); return }
     // 'clocktimer' is THIS bar's own timer, deliberately a different type from
     // the overlay's top-right 'matchtimer' — otherwise one deck press ran both
     // clocks at once. UBA mode sends clocktimer; UBAe mode sends matchtimer.
