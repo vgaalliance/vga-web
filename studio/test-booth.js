@@ -68,6 +68,27 @@ eq(SKINS.flatMap(k => Array.from({ length: k.poses }, (_, i) => ['p' + (i + 1), 
 eq(new Set(SKINS.map(k => k.key)).size, SKINS.length, 'no two skins share a key')
 eq([poseFor('KAZEKAGE', 3), poseFor('HPCS', 3), poseFor('HPCS', 9), poseFor('nope', 4)], [1, 3, 4, 1], 'a pose the skin does not have falls back to one it does')
 
+// ── the table screen's memory: nobody leaves on a blip, nobody enters on a reload ──
+{
+  const { holdSeats, remembered, HOLD, REMEMBER } = require('./booth-core.js')
+  const A = { id:'a', seat:'pbp', name:'A', since:1 }, B = { id:'b', seat:'colour', name:'B', since:2 }
+  let h = holdSeats({ pbp:A, colour:B }, {}, {}, 1000)
+  eq(Object.keys(h.sitting), ['pbp', 'colour'], 'an empty list does not empty the table at once')
+  eq(Object.keys(holdSeats(h.sitting, {}, h.gone, 1000 + HOLD - 1).sitting).length, 2, 'they are held for the whole hold')
+  eq(holdSeats(h.sitting, {}, h.gone, 1000 + HOLD), { sitting:{}, gone:{} }, 'and gone after it')
+  h = holdSeats(h.sitting, { pbp:A, colour:B }, h.gone, 2000)
+  eq(h, { sitting:{ pbp:A, colour:B }, gone:{} }, 'back inside the hold: nothing moved, and the clock starts over')
+  const C = { id:'c', seat:'pbp', name:'C', since:9 }
+  eq(holdSeats({ pbp:A }, { pbp:C }, {}, 0).sitting, { pbp:C }, 'somebody new in the seat wins at once')
+  const A2 = { ...A, seat:'guest' }
+  eq(holdSeats({ pbp:A }, { guest:A2 }, {}, 0).sitting, { guest:A2 }, 'a person who moved is never drawn twice')
+  eq(holdSeats({ pbp:A }, { pbp:{ ...A, pose:3 } }, {}, 0).sitting.pbp.pose, 3, 'a change by the person sitting shows at once')
+  const raw = JSON.stringify({ at:1000, sitting:{ pbp:A, colour:B } })
+  eq(remembered(raw, 2000), { pbp:A, colour:B }, 'a reload draws the last table')
+  eq(remembered(raw, 1000 + REMEMBER), {}, 'but never one from hours ago')
+  eq([remembered(null, 0), remembered('{', 0), remembered('{"at":1}', 2), remembered(raw, 0)], [{}, {}, {}, {}], 'nothing saved, or something broken, is an empty table')
+}
+
 // ── mouthStep(): the mouth, block by block ──
 const run = (levels, cfg, dt = 23) => { let st = null, t = 0; const out = []
   for(const lv of levels){ st = mouthStep(st, lv, t, cfg); out.push({ t, open: st.open, send: st.send }); t += dt }

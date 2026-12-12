@@ -107,6 +107,34 @@
     return out
   }
 
+  /* The table screen's two memory rules, so the stream never shows an empty
+     chair that is not empty:
+       · HOLD: somebody who drops out of presence keeps their seat `HOLD` ms.
+         A network blip (theirs or the stream PC's), or the empty list that can
+         arrive first on joining, would otherwise send everyone off and back on.
+         Somebody else in that seat, or the same person in another, wins at once.
+       · REMEMBER: the last table is kept in the browser, so a source OBS has
+         just reloaded draws it at once instead of waiting to be told. */
+  const HOLD = 2500, REMEMBER = 2 * 60 * 60 * 1000
+  function holdSeats(prev, next, gone, now){
+    const out = { ...next }, stillGone = {}
+    const here = new Set(Object.values(next || {}).map(p => p.id))
+    for(const [seat, p] of Object.entries(prev || {})){
+      if(out[seat] || here.has(p.id)) continue
+      const at = (gone || {})[p.id] ?? now
+      if(now - at >= HOLD) continue
+      out[seat] = p; stillGone[p.id] = at
+    }
+    return { sitting: out, gone: stillGone }
+  }
+  function remembered(raw, now){
+    try {
+      const m = JSON.parse(raw)
+      if(!m || !m.sitting || !(now - m.at >= 0 && now - m.at < REMEMBER)) return {}
+      return seating(Object.values(m.sitting))
+    } catch { return {} }
+  }
+
   /* What the commentator's page shows for each seat.
      me      — app_booth_me()'s answer
      sitting — seating() of everybody present
@@ -148,7 +176,7 @@
     return (winner && winner.name ? winner.name : 'Somebody') + ' sat in ' + where + ' a moment before you. Pick another seat.'
   }
 
-  const api = { SEATS, freeSeat, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, seatRows, whyNot, lostSeat }
+  const api = { SEATS, freeSeat, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, HOLD, REMEMBER, holdSeats, remembered, seatRows, whyNot, lostSeat }
   if(typeof module !== 'undefined' && module.exports) module.exports = api
   else root.BoothCore = api
 })(typeof window !== 'undefined' ? window : globalThis)

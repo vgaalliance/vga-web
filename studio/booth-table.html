@@ -23,6 +23,11 @@
       open, so this page shuts any mouth it has not heard about for 700ms:
       a lost "close" can never leave somebody talking forever.
 
+  Who was ALREADY sitting when this page loads (or comes back on screen) is
+  simply there: no entrance. The slide-up plays only for somebody who sits down
+  while the table is on screen. Until 2026-12-12 every OBS reload showed empty
+  chairs, then slid everyone in.
+
   URL settings:
     ?demo=1     three made-up commentators, talking, one steps away; for
                 (?a= ?b= ?c= put a skin key in each seat, to tune a skin's fit)
@@ -78,6 +83,7 @@
      individual translate + scale properties stack with the lean's own transform */
   .lean{translate:calc(var(--x,0) * 1px) calc(var(--up,0) * -1px);scale:calc(var(--size,100) / 100)}
   .av.talk .lean{transform:rotate(calc(var(--lean,0) * var(--dir,0) * .45deg)) scale(calc(1 + var(--lean,0) * .004))}
+  #stage.still .av,#stage.still .plate,#stage.still .away-card,#stage.still .lean{transition:none}   /* already sitting = no entrance */
   .seat.away .av{filter:grayscale(1) brightness(.6);opacity:.45}
   .away-card{position:absolute;left:50%;top:430px;transform:translate(-50%,10px) rotate(-3deg);opacity:0;transition:.3s;
     background:#FFD84A;color:#2A1A55;font-size:52px;letter-spacing:3px;padding:6px 26px 2px;white-space:nowrap;
@@ -101,7 +107,7 @@
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage" class="still">
   <div id="wall"><div class="mark">COMMENTARY</div></div>
   <img id="photo" alt="">
   <div id="seats"></div>
@@ -109,8 +115,9 @@
   <div id="plates"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="booth-core.js"></script>
+<!-- defer: the remembered table draws without waiting for this -->
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="booth-core.js?v=2"></script>   <!-- bump with any change this page needs: OBS caches it on its own -->
 <script>
 (() => {
   const $ = id => document.getElementById(id)
@@ -160,7 +167,21 @@
   }
 
   const mouth = {}            // discord id → { open, at }
-  let sitting = {}            // seat key → the winning presence state
+  let sitting = {}            // seat key → who is drawn there (presence, plus BoothCore.holdSeats)
+  let present = {}            // seat key → who presence says is there right now
+  let gone = {}               // discord id → when presence lost them
+
+  // .still = no entrances. On from the first paint until the table has been heard
+  // from for a few seconds and everybody's picture is up; on again whenever the
+  // source is hidden, because a browser saves the slide up and plays it on return.
+  const SETTLE = 3000
+  let heardAt = null
+  const still = on => $('stage').classList.toggle('still', on)
+  let quietUntil = 0
+  document.addEventListener('visibilitychange', () => {
+    still(true)
+    if(!document.hidden){ quietUntil = Date.now() + 1000; draw() }
+  })
 
   // A skin change mid-show LOADS the new set first and swaps in one go, so the
   // seat never shows half a person or a blank frame. A newer change wins.
@@ -183,6 +204,8 @@
 
   function draw(){
     const now = Date.now()
+    if(heardAt){ const h = BoothCore.holdSeats(sitting, present, gone, now); sitting = h.sitting; gone = h.gone }
+    let ready1 = true
     for(const t of TABLE.seats){
       const s = S[t.key], p = sitting[t.key]
       // a different person in the seat never inherits the last one's picture
@@ -190,6 +213,7 @@
       if(p) frames(s, p.skin)
       // a seat fills once its picture has loaded, so the name plate never arrives over an empty chair
       const ready = !!p && s.skin === p.skin && s.fr.children.length > 0
+      if(p && !ready) ready1 = false
       s.seat.classList.toggle('sat', ready)
       s.plate.classList.toggle('on', ready)
       if(!p){ s.who = null; s.seat.classList.remove('away'); s.av.classList.remove('talk'); continue }   // an empty chair carries no away card
@@ -208,11 +232,22 @@
         s.av.querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
       }
     }
+    // settled. The body is laid out first, so nobody seated in this very pass slides
+    if(!document.hidden && ready1 && heardAt && now - heardAt > SETTLE && now > quietUntil && $('stage').classList.contains('still')){
+      void document.body.offsetHeight; still(false)
+    }
   }
   setInterval(draw, 100)       // the mouth timeout needs a clock even when nothing arrives
 
   // who sits where: booth-core.js's rule, the same one the commentator's page runs
-  function seatFrom(list){ sitting = BoothCore.seating(list); draw() }
+  function seatFrom(list){ present = BoothCore.seating(list); heardAt = heardAt || Date.now(); draw(); remember() }
+
+  // the last table, kept in OBS's own browser (demo never touches it)
+  const KEEP = 'vga-booth-table'
+  function remember(){
+    if(q.has('demo') || !heardAt) return
+    try { localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), sitting })) } catch {}
+  }
   function setMouth(k, o){ mouth[k] = { open: !!o, at: Date.now() }; draw() }
 
   // ── demo: three made-up commentators, for lining the source up in OBS ──
@@ -229,6 +264,11 @@
     return
   }
 
+  try { sitting = BoothCore.remembered(localStorage.getItem(KEEP), Date.now()) } catch {}
+  draw()
+  setInterval(remember, 20000)      // so "last seen" is when the source went off, not when somebody last moved
+
+  addEventListener('DOMContentLoaded', () => {
   const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
     'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
   // PRIVATE (slice 4): anybody may WATCH the table (booth_watch), only somebody
@@ -241,6 +281,7 @@
     })
     .on('broadcast', { event: 'm' }, ({ payload: p }) => { if(p && p.k) setMouth(p.k, p.o) })
     .subscribe()
+  })
 })()
 </script>
 </body>
