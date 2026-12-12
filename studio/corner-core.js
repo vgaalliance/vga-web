@@ -1,16 +1,17 @@
-/* ── The CORNER FILE (the dossier between rounds): what each of its five spots says ──
+/* ── The CORNER FILE (the dossier between rounds): what each row says ──
    DOM-free and DB-free, tested in test-corner.js. Drawn by corner-file.js.
 
-   The same five spots for every fighter, in the same order:
-   1 name   2 flag + division rank, P4P beside it   3 record
-   4 recent fights as W / L / D boxes, newest on the right   5 one highlight line
+   The same slim rows for every fighter, in the same order: name, flag + division
+   rank with P4P beside it, record, the last three fights as boxes (newest
+   first, N/A where we do not know one), KO wins, height, reach, stance, then one highlight line. A fact nobody
+   entered is left out rather than shown as a dash, so only the bottom moves.
 
    · The boxes are the fights BEHIND THE RECORD ABOVE THEM: a pro's GFL fights
      are left out, or a 2-0 stands next to four boxes. A pro who has not fought
      as a pro yet shows the GFL record and the GFL fights, and both say GFL.
    · Many fights from before UBA are only a number in the record, not a row. When
      the record is all wins (or all losses) those fights are known anyway, so the
-     empty boxes are filled. A mixed record is never guessed at.
+     empty boxes are filled. A mixed record is never guessed at: that box is N/A.
    · A No Contest and a cancelled bout are not results, so they get no box.
    · The highlight is the first of these that is true. The last one always is. */
 (function(root, factory){
@@ -20,6 +21,9 @@
   const NAME={ lightweight:'Lightweight', middleweight:'Middleweight', light_heavyweight:'Light heavyweight', heavyweight:'Heavyweight' }
   const div=w=>NAME[w]||String(w||'').replace(/_/g,' ')
   const rec=(w,l,d)=>`${+w||0}-${+l||0}`+(+d>0?`-${+d}`:'')
+  const cap=s=>s ? String(s).charAt(0).toUpperCase()+String(s).slice(1) : ''
+  const feet=h=>+h>=36 && +h<=96 ? `${Math.floor(Math.round(+h)/12)}'${Math.round(+h)%12}"` : String(h||'').trim()
+  const inches=r=>+r>0 ? `${+r}"` : String(r||'').trim()
   const result=f=>/no contest|cancel/i.test(f.method||'') ? null : f.won===true ? 'W' : f.won===false ? 'L' : 'D'
 
   /* card    a fighter_cards row after RANKCORE.fix (rank, prev_rank, p4p, champ_divs …)
@@ -32,9 +36,10 @@
     const gfl=!am && n===0 && amN>0
     const mine=(fights||[]).filter(f=>!f.off_record && result(f) && (f.bout_level==='amateur')===(am||gfl))
     let run=0; while(mine[run] && result(mine[run])==='W') run++
-    const form=mine.slice(0,5).map(result), [W,L,D]=(gfl?[card.am_wins,card.am_losses,card.am_draws]:[card.wins,card.losses,card.draws]).map(x=>+x||0)
+    const form=mine.slice(0,3).map(result), [W,L,D]=(gfl?[card.am_wins,card.am_losses,card.am_draws]:[card.wins,card.losses,card.draws]).map(x=>+x||0)
     const only=W&&!L&&!D ? 'W' : L&&!W&&!D ? 'L' : null
-    while(only && form.length<Math.min(5,W+L)) form.push(only)
+    while(only && form.length<Math.min(3,W+L)) form.push(only)
+    while(form.length<3) form.push('N/A')
     const best=mine.filter(f=>result(f)==='W' && +f.opp_rank>0).sort((a,b)=>a.opp_rank-b.opp_rank)[0]
     const up=card.rank && card.prev_rank ? card.prev_rank-card.rank : 0
     const belts=card.champ_divs||[]
@@ -55,7 +60,8 @@
       p4p: card.p4p ? `#${card.p4p} P4P` : '',
       record: gfl ? rec(card.am_wins,card.am_losses,card.am_draws) : rec(card.wins,card.losses,card.draws),
       recordLabel: gfl ? 'GFL record' : 'Record',
-      form: form.reverse(), formLabel: gfl ? 'GFL fights' : 'Recent fights',
+      form, formLabel: gfl ? 'GFL fights' : 'Recent fights',
+      facts: [['KO wins',+card.ko_wins>0&&!gfl?String(+card.ko_wins):''],['Height',feet(card.height)],['Reach',inches(card.reach)],['Stance',cap(card.stance)]].filter(x=>x[1]&&x[1]!=='0'),
       highlight }
   }
   // a name of several words goes on two lines, split where the halves are closest in length
