@@ -328,7 +328,13 @@ window.__nextup = { play, stop, render, load, T, demo:() => play(DEMO) }
 if(QS.get('t') != null){ load(DEMO); const at = +QS.get('t') || 0
   const show = () => { load(DEMO); render(at) }
   ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(show); setTimeout(() => render(at), 1500) }
-else if(QS.get('demo') === '1') play(DEMO)
+else if(QS.get('demo') === '1'){ play(DEMO)
+  // A browser will not start sound until the page is clicked (OBS has no such rule), so in the
+  // demo a click plays it again, this time with sound. Demo only: the OBS source never sees this.
+  const tip = document.createElement('div'); tip.textContent = 'CLICK ANYWHERE TO PLAY WITH SOUND'
+  tip.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:999;font:700 22px system-ui,sans-serif;letter-spacing:.12em;color:#fff;background:rgba(0,0,0,.6);padding:12px 22px;border-radius:10px;pointer-events:none'
+  document.body.appendChild(tip)
+  addEventListener('click', () => { tip.style.display = 'none'; ac(); setTimeout(() => play(DEMO), 150) }) }
 })()
 </script>
 </body>
