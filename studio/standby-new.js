@@ -24,7 +24,7 @@ const B={
  bets:[['#bbBody>*','door',380,460,60]],
  poster:[['.fan img','walkL',320,700,90],['.card-vid','walkR',420,700],['.promo-cap','rise',800,360]],
  prize:[['.bn','door',280,520,110],['.bn .bv','slide',560,380,110],['.prize-shot','door',320,620],['.prize-side>*:not(.prize-awards)','slide',460,420,60],['.prow','door',680,440,70]],
- announce:[['.an','bar',240,600,120],['.an img','walkL',420,700,120],['.an .w>*','slide',600,380,45],['.an>svg','pop',760,340,80],['.ahk','slide',900,360],['.ah','door',980,480,110],['.ah svg','pop',1160,320,110]],
+ announce:[['.an','bar',240,600,120],['#annClock','pop',520,420],['.an .w>*','slide',600,380,45],['.an:not(.big)>svg','pop',760,340,80],['.ahk','slide',900,360],['.ah','door',980,480,110],['.ah svg','pop',1160,320,110]],
  ubarank:[['.tcol','bar',300,600,90],['.plr','rise',520,320,'col']],
  gflrank:[['.tcol','bar',300,600,90],['.plr','rise',520,320,'col']],
  rosters:[['.tcol','bar',300,600,60],['.plr','rise',520,320,'col']],
@@ -145,24 +145,6 @@ const pic=(n,cls='')=>`<img data-p="${esc(n)}"${cls?` class="${cls}"`:''} alt=""
 function fit(box,sel){ box.querySelectorAll(sel).forEach(e=>{ e.style.fontSize=''; const p=e.parentElement; if(!p.clientWidth) return
   let f=parseFloat(getComputedStyle(e).fontSize), min=f*.45; const over=()=>e.scrollWidth>p.clientWidth+1||p.scrollWidth>p.clientWidth+1
   while(over() && f>min){ f-=2; e.style.fontSize=f+'px' } }) }
-/* ── ANNOUNCEMENT: UBA 17's main event beside its name, and "Tonight" on the day.
-   The board itself is static in standby.html, so a failed read costs the two
-   fighters and nothing else. ── */
-window.annFill=async function(){ try{
-  const { data:evs }=await sb.from('events_public').select('id,name,event_date').ilike('name','UBA%17%').limit(1)
-  const e=(evs||[])[0]; if(!e) return
-  const day=d=>new Date(d).toLocaleDateString('en-US',{timeZone:'America/New_York'})
-  $('annWhen').textContent=day(e.event_date)===day(Date.now())?'Tonight':'Sat · Dec 12'
-  const { data }=await sb.from('event_matches').select('fighter_a_name,fighter_b_name,card_segment,bout_number').eq('event_id',e.id).order('bout_number')
-  const l=(data||[]).filter(b=>b.fighter_a_name&&b.fighter_b_name), m=l.find(b=>(b.card_segment||'main_card')==='main_card')||l[0]
-  if(!m) return
-  const s=m.fighter_a_name+' vs '+m.fighter_b_name; if($('annMain').textContent===s) return
-  await people([m.fighter_a_name,m.fighter_b_name])
-  later('announce',()=>{ $('annMain').textContent=s; $('annPics').innerHTML=pic(m.fighter_a_name,'p1')+pic(m.fighter_b_name,'p2')
-    $('annPics').querySelectorAll('.none').forEach(x=>x.remove()); fill($('annPics')) })
-}catch(e){} }
-annFill()          // read at load, so the fighters are already there on the first press
-
 const FIT={ card:['#cardContent','.fkn b'], champs:['#champContent','.w .big'], fotm:['#fotmContent','.fmn .big,.fmt b'], next3:['#nextContent','.w .big,.w .m b'] }
 const fitView=id=>{ const f=FIT[id]; if(!f||!on()) return; fit(document.querySelector(f[0]),f[1]); if(id==='card') fitTitle() }
 // the event name stops short of the date beside it
