@@ -4385,5 +4385,22 @@ mountPoster()     // all three are no-ops unless the files are actually there,
 mountPrize()      // and the scene stays out of the rotation until one loads
 mountCardFilm()
 </script>
+<!-- NEXT UP rides inside this page (Castle, 2026-12-12), so the Waiting scene stays one link.
+     It is the next-up.html page itself in a see-through frame on top of everything: it listens to
+     the control link on its own, draws nothing until NEXT UP is pressed, plays its own sound, and
+     clears itself. Only when this page is the OBS source itself: the countdown embeds standby
+     twice, and two copies would play it twice. ?nextup=0 leaves it out. -->
+<script>
+(function(){
+  try{
+    if(window.self !== window.top) return
+    if(new URLSearchParams(location.search).get('nextup') === '0') return
+    const f = document.createElement('iframe')
+    f.src = 'next-up.html'; f.title = 'Next up'; f.setAttribute('allow', 'autoplay'); f.setAttribute('allowtransparency', 'true')
+    f.style.cssText = 'position:fixed;left:0;top:0;width:1920px;height:1080px;border:0;background:transparent;z-index:2147483000;pointer-events:none'
+    document.body.appendChild(f)
+  }catch(e){ console.warn('[standby] next-up frame', e) }
+})()
+</script>
 </body>
 </html>
