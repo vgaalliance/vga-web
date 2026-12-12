@@ -33,6 +33,13 @@
   // the pose actually drawn: never one the skin does not have
   const poseFor = (skin, pose) => { const s = skinOf(skin); return s ? Math.min(s.poses, Math.max(1, pose | 0 || 1)) : 1 }
 
+  /* Where a person's middle is drawn. `home` is the chair's spot in this frame,
+     `chair` its spot on the full table: the two differ only on a one-seat source
+     (?seat=), which centres its chair and moves with it. */
+  function across(set, home, chair){
+    return set.pos === null || set.pos === undefined ? home + set.x : home + set.pos - chair
+  }
+
   /* The commentator's settings (B10), with the range each one may take. Saved
      in the browser, so anything read back is clamped here: a value from an
      older page, or typed into devtools, can never put a strange number on air. */
@@ -44,12 +51,15 @@
     smooth: { def: 30,  min: 0,  max: 90 },     // % of the last level kept: higher = steadier, slower
     bob:    { def: 4,   min: 0,  max: 10 },     // idle breathing, 0 = still
     lean:   { def: 4,   min: 0,  max: 10 },     // lean while talking, 0 = upright
-    // where they stand in their spot, set by the commentator (Castle, 2026-12-03:
-    // a big head like SpongeBob's floats at eye level, so each person moves
-    // their own). Pixels on the 1920×1080 table; size in %.
-    up:     { def: 0,   min: -300, max: 300 },  // + higher, − lower
-    x:      { def: 0,   min: -200, max: 200 },  // + right, − left
-    size:   { def: 100, min: 50,   max: 150 },
+    // where they stand, dragged by the commentator on the picture (Castle,
+    // 2026-12-12: anywhere, not only round their chair). Pixels on the 1920×1080
+    // table; size in %. `pos` is a place on the TABLE, never a distance from a
+    // chair: Sit down hands out whichever chair is free, so a distance would put
+    // the same person somewhere else every night. null = their chair's own spot.
+    pos:    { def: null, min: 0,   max: 1920 }, // how far across, their middle
+    up:     { def: 0,   min: -700, max: 700 },  // + higher, − lower
+    x:      { def: 0,   min: -200, max: 200 },  // the old nudge from the chair: still read, only while pos is null
+    size:   { def: 100, min: 30,   max: 250 },
   }
   function settings(raw){
     const out = {}
@@ -176,7 +186,7 @@
     return (winner && winner.name ? winner.name : 'Somebody') + ' sat in ' + where + ' a moment before you. Pick another seat.'
   }
 
-  const api = { SEATS, freeSeat, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, HOLD, REMEMBER, holdSeats, remembered, seatRows, whyNot, lostSeat }
+  const api = { SEATS, across, freeSeat, SKINS, skinOf, poseFor, SETTINGS, settings, MOUTH, mouthStep, seating, HOLD, REMEMBER, holdSeats, remembered, seatRows, whyNot, lostSeat }
   if(typeof module !== 'undefined' && module.exports) module.exports = api
   else root.BoothCore = api
 })(typeof window !== 'undefined' ? window : globalThis)

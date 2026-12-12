@@ -52,13 +52,22 @@ eq(lostSeat('nope', null), 'Somebody sat in that seat a moment before you. Pick 
 
 // ── settings(): what comes back out of the browser is clamped (B10) ──
 const { SKINS, settings, mouthStep, MOUTH } = require('./booth-core.js')
-eq(settings(null), { skin:null, pose:1, at:12, hold:160, smooth:30, bob:4, lean:4, up:0, x:0, size:100 }, 'nothing saved: the defaults')
-eq([settings({ up:-900, x:999, size:10 }).up, settings({ up:-900, x:999, size:10 }).x, settings({ up:-900, x:999, size:10 }).size], [-300, 200, 50],
+eq(settings(null), { skin:null, pose:1, at:12, hold:160, smooth:30, bob:4, lean:4, pos:null, up:0, x:0, size:100 }, 'nothing saved: the defaults')
+eq([settings({ up:-900, x:999, size:10 }).up, settings({ up:-900, x:999, size:10 }).x, settings({ up:-900, x:999, size:10 }).size], [-700, 200, 30],
    'a position off the table is pulled back onto it, and nobody shrinks to nothing')
 eq(settings({ skin:'HPCS', pose:9, at:-5, hold:'250', smooth:200, bob:'x', lean:null }),
-   { skin:'HPCS', pose:4, at:2, hold:250, smooth:90, bob:4, lean:4, up:0, x:0, size:100 }, 'out of range is clamped, rubbish is the default')
+   { skin:'HPCS', pose:4, at:2, hold:250, smooth:90, bob:4, lean:4, pos:null, up:0, x:0, size:100 }, 'out of range is clamped, rubbish is the default')
 eq(settings({ skin:'nobody-drew-this' }).skin, null, 'a skin that is not on the shelf is no skin (the silhouette)')
 eq(SKINS.every(s => s.key && s.label && /\/$/.test(s.dir)), true, 'every skin has a key, a name and a folder')
+
+// ── across(): where a dragged person is drawn ──
+const { across } = require('./booth-core.js')
+eq(across(settings({}), 480, 480), 480, 'never dragged: their chair')
+eq(across(settings({ x:60 }), 480, 480), 540, 'a nudge saved before dragging existed still counts')
+eq([across(settings({ pos:1300, x:60 }), 480, 480), across(settings({ pos:1300 }), 1440, 1440)], [1300, 1300], 'dragged: the same place on the table whichever chair they are handed')
+eq(across(settings({ pos:0 }), 960, 960), 0, 'the far left edge is a place, not "never dragged"')
+eq(across(settings({ pos:580 }), 960, 480), 1060, 'a one-seat source moves them by the same amount in its own frame')
+eq([settings({ pos:-50 }).pos, settings({ pos:5000 }).pos, settings({ pos:'x' }).pos, settings({ pos:700.4 }).pos], [0, 1920, null, 700], 'nobody can be dragged off the table')
 
 const { poseFor } = require('./booth-core.js')
 const fs = require('fs'), path = require('path')

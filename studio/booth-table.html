@@ -13,8 +13,9 @@
 
   What arrives, and how:
     · PRESENCE — one entry per commentator, keyed by their Discord id. The
-      state is { seat, name, skin, pose, away, since, bob, lean } (bob and
-      lean 0–10, the posture sliders). Presence drops a
+      state is { seat, name, skin, pose, away, since, bob, lean, pos, up, size }
+      (bob and lean 0–10, the posture sliders; pos, up, size where they dragged
+      themselves). Presence drops a
       person when their tab closes, so an empty seat needs no "leave" message
       (B7). Two people claiming one seat: the earlier `since` wins and the
       other is simply not drawn (the booth page refuses them in words, B6).
@@ -22,6 +23,9 @@
       booth page re-sends an open mouth every 200ms while it stays
       open, so this page shuts any mouth it has not heard about for 700ms:
       a lost "close" can never leave somebody talking forever.
+    · BROADCAST 'p' — { k, pos, up, size }, about ten a second while somebody
+      is dragging themselves. Only a preview of the move: what counts is the
+      presence state they send on letting go.
 
   Who was ALREADY sitting when this page loads (or comes back on screen) is
   simply there: no entrance. The slide-up plays only for somebody who sits down
@@ -58,12 +62,14 @@
     color:rgba(255,255,255,.13)}
   #photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
   #stage.photo #photo{display:block}
-  #stage.photo #wall,#stage.photo #desk{display:none}
+  #stage.photo #wall,#stage.photo #desk,#stage.photo .chair{display:none}
   #stage.bare #wall,#stage.bare #photo,#stage.bare #desk,#stage.bare .chair{display:none}
   #stage.bare:not(.names) #plates{display:none}
 
   /* ── a seat: the chair, the person, the away card ── */
-  .seat{position:absolute;top:0;width:620px;height:1080px;margin-left:-310px}
+  /* chairs behind everybody, whichever seat they belong to: people move about now */
+  #seats{position:absolute;inset:0;z-index:0} .chair{z-index:0} .av{z-index:1} .away-card{z-index:2}
+  .seat{position:absolute;top:0;width:620px;height:1080px;margin-left:-310px;transition:left .15s linear}
   .chair{position:absolute;left:50%;top:470px;width:300px;height:330px;margin-left:-150px;border-radius:44px 44px 10px 10px;
     background:linear-gradient(180deg,#2A1A55,#1A1038);box-shadow:inset 0 6px 0 rgba(255,255,255,.12),0 12px 30px rgba(0,0,0,.25)}
   .av{position:absolute;left:0;top:0;width:620px;height:1080px;
@@ -78,16 +84,18 @@
   .bob,.lean{position:absolute;inset:0}
   .bob{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
   @keyframes breathe{50%{transform:translateY(calc(var(--bob,0) * 1px)) scaleY(calc(1 + var(--bob,0) * .0012))}}
-  .lean{transform-origin:50% 92%;transition:transform .28s ease-out}
-  /* where the commentator put themselves (up / x / size from the booth page): the
+  .lean{transform-origin:50% 92%;transition:transform .28s ease-out,translate .15s linear,scale .15s linear}
+  /* where the commentator put themselves (up / size from the booth page; across is the
+     whole seat's own `left`, so the chair, the plate and the away card go with them): the
      individual translate + scale properties stack with the lean's own transform */
-  .lean{translate:calc(var(--x,0) * 1px) calc(var(--up,0) * -1px);scale:calc(var(--size,100) / 100)}
+  .lean{translate:0 calc(var(--up,0) * -1px);scale:calc(var(--size,100) / 100)}
   .av.talk .lean{transform:rotate(calc(var(--lean,0) * var(--dir,0) * .45deg)) scale(calc(1 + var(--lean,0) * .004))}
-  #stage.still .av,#stage.still .plate,#stage.still .away-card,#stage.still .lean{transition:none}   /* already sitting = no entrance */
+  #stage.still .seat,#stage.still .av,#stage.still .plate,#stage.still .away-card,#stage.still .lean{transition:none}   /* already sitting = no entrance */
   .seat.away .av{filter:grayscale(1) brightness(.6);opacity:.45}
   .away-card{position:absolute;left:50%;top:430px;transform:translate(-50%,10px) rotate(-3deg);opacity:0;transition:.3s;
     background:#FFD84A;color:#2A1A55;font-size:52px;letter-spacing:3px;padding:6px 26px 2px;white-space:nowrap;
     box-shadow:0 10px 0 rgba(0,0,0,.25)}
+  .away-card{translate:0 calc(var(--up,0) * -1px)}
   .seat.away .away-card{opacity:1;transform:translate(-50%,0) rotate(-3deg)}
 
   /* ── the desk, in front of everybody ── */
@@ -100,7 +108,7 @@
   #desk .front::after{content:'';position:absolute;left:0;right:0;bottom:60px;height:4px;background:#B48CFF;opacity:.7}
 
   /* ── name plates sit on the desk front, one per occupied seat (an empty seat has none, B12) ── */
-  .plate{position:absolute;top:812px;width:460px;margin-left:-230px;text-align:center;opacity:0;transform:translateY(16px);transition:.35s}
+  .plate{position:absolute;top:812px;width:460px;margin-left:-230px;text-align:center;opacity:0;transform:translateY(16px);transition:.35s,left .15s linear}
   .plate.on{opacity:1;transform:none}
   .plate .nm{font-size:68px;line-height:1;letter-spacing:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .plate .rl{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:28px;letter-spacing:5px;color:#D9C8FF;margin-top:6px}
@@ -125,7 +133,7 @@
 
 <!-- defer: the remembered table draws without waiting for this -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="booth-core.js?v=2"></script>   <!-- bump with any change this page needs: OBS caches it on its own -->
+<script src="booth-core.js?v=3"></script>   <!-- bump with any change this page needs: OBS caches it on its own -->
 <script>
 (() => {
   const $ = id => document.getElementById(id)
@@ -162,8 +170,6 @@
     const seat = document.createElement('div')
     seat.className = 'seat'; seat.style.left = t.x + 'px'
     seat.innerHTML = '<div class="chair"></div><div class="av"><div class="bob"><div class="lean"></div></div></div><div class="away-card">BACK IN A SEC</div>'
-    // which way "toward the middle" is for this seat: left of centre leans right, right leans left
-    seat.querySelector('.av').style.setProperty('--dir', (X[t.key] ?? t.x) < 900 ? 1 : (X[t.key] ?? t.x) > 1020 ? -1 : 0)   // the table's own spot, even when ?seat= centres it
     $('seats').appendChild(seat)
     const plate = document.createElement('div')
     plate.className = 'plate'; plate.style.left = t.x + 'px'
@@ -173,6 +179,7 @@
   }
 
   const mouth = {}            // discord id → { open, at }
+  const moving = {}           // discord id → { pos, up, size, at }: mid-drag, ahead of their presence state
   let sitting = {}            // seat key → who is drawn there (presence, plus BoothCore.holdSeats)
   let present = {}            // seat key → who presence says is there right now
   let gone = {}               // discord id → when presence lost them
@@ -222,17 +229,27 @@
       if(p && !ready) ready1 = false
       s.seat.classList.toggle('sat', ready)
       s.plate.classList.toggle('on', ready)
-      if(!p){ s.who = null; s.seat.classList.remove('away'); s.av.classList.remove('talk'); continue }   // an empty chair carries no away card
+      if(!p){ if(s.who){ s.who = null; s.left = now }                                  // an empty chair carries no away card
+        s.seat.classList.remove('away'); s.av.classList.remove('talk')
+        if(now - (s.left || 0) > 600) s.seat.style.left = s.plate.style.left = t.x + 'px'    // and goes home once its person has sunk away
+        continue }
       s.who = p.id
       s.plate.querySelector('.nm').textContent = p.name || ''
       s.seat.classList.toggle('away', !!p.away)
       const m = mouth[p.id]
       const open = !p.away && !!m && m.open && now - m.at < MOUTH_TIMEOUT      // stepped away = mouth held shut (B8)
       s.av.classList.toggle('talk', open)
-      const set = BoothCore.settings(p)
+      const mv = moving[p.id]
+      if(mv && now - mv.at > 15000) delete moving[p.id]
+      const set = BoothCore.settings(mv ? { ...p, pos: mv.pos, up: mv.up, size: mv.size } : p)
+      const chair = X[t.key] ?? t.x, at = BoothCore.across(set, t.x, chair)
+      s.seat.style.left = s.plate.style.left = at + 'px'
+      // which way "toward the middle" is: left of centre leans right, right leans left
+      const real = at - t.x + chair
+      s.av.style.setProperty('--dir', real < 900 ? 1 : real > 1020 ? -1 : 0)
       s.av.style.setProperty('--bob', (set.bob * .8).toFixed(1))
       s.av.style.setProperty('--lean', set.lean)
-      s.av.style.setProperty('--up', set.up); s.av.style.setProperty('--x', set.x); s.av.style.setProperty('--size', set.size)
+      s.seat.style.setProperty('--up', set.up); s.av.style.setProperty('--size', set.size)
       if(SKINS[p.skin]){
         const k = 'p' + BoothCore.poseFor(p.skin, set.pose) + (open ? '-open' : '')
         s.av.querySelectorAll('.fr').forEach(i => i.classList.toggle('vis', i.dataset.k === k))
@@ -246,7 +263,14 @@
   setInterval(draw, 100)       // the mouth timeout needs a clock even when nothing arrives
 
   // who sits where: booth-core.js's rule, the same one the commentator's page runs
-  function seatFrom(list){ present = BoothCore.seating(list); heardAt = heardAt || Date.now(); draw(); remember() }
+  const spot = p => { const c = BoothCore.settings(p); return [c.pos, c.up, c.size].join() }
+  function seatFrom(list){
+    const was = Object.fromEntries(Object.values(present).map(p => [p.id, spot(p)]))
+    present = BoothCore.seating(list)
+    // a new place in their own state means they let go: it takes over from the
+    // drag, even when the drag's last update was never sent
+    for(const p of Object.values(present)) if(was[p.id] !== spot(p)) delete moving[p.id]
+    heardAt = heardAt || Date.now(); draw(); remember() }
 
   // the last table, kept in OBS's own browser (demo never touches it)
   const KEEP = 'vga-booth-table'
@@ -254,6 +278,10 @@
     if(q.has('demo') || !heardAt) return
     try { localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), sitting })) } catch {}
   }
+  // a drag in progress. The booth page calls this on its own preview directly, so
+  // the person dragging sees themselves move at once and not after a round trip.
+  function setMove(k, v){ const c = BoothCore.settings(v); moving[k] = { pos: c.pos, up: c.up, size: c.size, at: Date.now() }; draw() }
+  window.boothMove = setMove
   function setMouth(k, o){ mouth[k] = { open: !!o, at: Date.now() }; draw() }
 
   // ── demo: three made-up commentators, for lining the source up in OBS ──
@@ -286,6 +314,7 @@
       seatFrom(Object.entries(st).flatMap(([key, metas]) => metas.map(m => ({ ...m, id: m.id || key }))))
     })
     .on('broadcast', { event: 'm' }, ({ payload: p }) => { if(p && p.k) setMouth(p.k, p.o) })
+    .on('broadcast', { event: 'p' }, ({ payload: p }) => { if(p && p.k) setMove(p.k, p) })
     .subscribe()
   })
 })()

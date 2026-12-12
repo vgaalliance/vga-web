@@ -70,6 +70,8 @@
   .notice button{margin-left:12px}
   .preview{position:relative;width:100%;aspect-ratio:16/9;border:2px solid var(--gdim);overflow:hidden;background:#000}
   .preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #grab{position:absolute;inset:0;touch-action:none}
+  #grab.on{cursor:grab;outline:2px solid var(--g);outline-offset:-2px} #grab.drag{cursor:grabbing}
   .seats{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
   .seats .who{font-size:26px;letter-spacing:.04em;color:#e2e8f0}
   .seats .who.empty{color:var(--gdark);text-shadow:none}
@@ -158,7 +160,12 @@
 <div id="room" hidden>
   <div class="sec">
     <h4>THE TABLE · LIVE</h4>
-    <div class="preview"><iframe id="table" title="The commentary table" src="about:blank"></iframe></div>
+    <div class="preview"><iframe id="table" title="The commentary table" src="about:blank"></iframe><div id="grab"></div></div>
+    <p class="hint" id="moveHint"></p>
+    <div id="moveBox" hidden>
+      <div class="slide"><span class="lbl">SIZE</span><input type="range" id="sSize" min="30" max="250" step="1"><output id="oSize"></output></div>
+      <button class="hide" onclick="saveSet({ pos: null, x: 0, up: 0, size: 100 })">Back to my chair</button>
+    </div>
   </div>
   <div class="sec">
     <h4>YOUR SEAT</h4>
@@ -173,11 +180,6 @@
         <div class="lbl">POSE · KEYS 1–4</div><div class="tiles" id="poses"></div>
         <div class="slide"><span class="lbl">BREATHING</span><input type="range" id="sBob" min="0" max="10"><output id="oBob"></output></div>
         <div class="slide"><span class="lbl">LEAN WHEN TALKING</span><input type="range" id="sLean" min="0" max="10"><output id="oLean"></output></div>
-        <div class="slide"><span class="lbl">HIGHER / LOWER</span><input type="range" id="sUp" min="-300" max="300" step="5"><output id="oUp"></output></div>
-        <div class="slide"><span class="lbl">LEFT / RIGHT</span><input type="range" id="sX" min="-200" max="200" step="5"><output id="oX"></output></div>
-        <div class="slide"><span class="lbl">SIZE</span><input type="range" id="sSize" min="50" max="150" step="1"><output id="oSize"></output></div>
-        <button class="hide" onclick="saveSet({ up: 0, x: 0, size: 100 })">Reset position</button>
-        <p class="hint">The preview shows where you stand. The table moves when you let go of a slider.</p>
       </div>
     </div>
   </div>
@@ -198,7 +200,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="booth-core.js"></script>
+<script src="booth-core.js?v=3"></script>
 <script>
 const SB  = 'https://emzlivoykbhhjcugupit.supabase.co'
 const KEY = 'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF'
@@ -304,7 +306,7 @@ function connect(){
 }
 function send(){
   return ch.track({ id: me.id, name: me.name, seat: mine.seat, since: mine.since, away: !!mine.away,
-                    skin: SET.skin, pose: SET.pose, bob: SET.bob, lean: SET.lean, up: SET.up, x: SET.x, size: SET.size })
+                    skin: SET.skin, pose: SET.pose, bob: SET.bob, lean: SET.lean, pos: SET.pos, up: SET.up, x: SET.x, size: SET.size })
 }
 // A seat I asked for went to somebody who asked first: say so, and stand me up.
 // Judged only once my own claim is in the list, so a sync from before it
@@ -350,6 +352,8 @@ function saveSet(patch){
   SET = BoothCore.settings({ ...SET, ...patch })
   try{ localStorage.setItem('vga.booth.settings', JSON.stringify(SET)) }catch(e){}
   if(mine && ch) send()                                      // the table redraws from presence
+  // and the last move anybody hears is exactly where I stopped, whatever order things arrive in
+  if(['pos','up','size'].some(k => k in patch)) move({}, true)
   drawLook()
 }
 // the mouth on the table: only while seated, never while away
@@ -357,7 +361,7 @@ function mouth(open){
   if(!ch || !mine || !me) return
   ch.send({ type:'broadcast', event:'m', payload:{ k: me.id, o: !!open && !mine.away } })
 }
-const SLIDERS = [['sBob','bob','oBob'], ['sLean','lean','oLean'], ['sUp','up','oUp'], ['sX','x','oX'], ['sSize','size','oSize'], ['sAt','at','oAt'], ['sHold','hold','oHold'], ['sSmooth','smooth','oSmooth']]
+const SLIDERS = [['sBob','bob','oBob'], ['sLean','lean','oLean'], ['sSize','size','oSize'], ['sAt','at','oAt'], ['sHold','hold','oHold'], ['sSmooth','smooth','oSmooth']]
 function drawLook(){
   const sk = BoothCore.skinOf(SET.skin)
   $('skins').innerHTML = [{ key: null, label: 'None' }, ...BoothCore.SKINS].map(k =>
@@ -380,14 +384,7 @@ function drawLook(){
           `<img class="fr" data-k="${k}" src="${sk.dir}${k}.png" alt="" style="height:${Math.round(sk.fit.h * PV)}px;top:${Math.round((sk.fit.y - 250) * PV + 18)}px">`).join('')
       : '<img class="fr vis" data-k="any" src="assets/avatar-blank-left.png" alt="">'
   }
-  placePreview(SET)
   previewMouth(MST ? MST.open : false)
-}
-// the preview stands where the table will draw them (the same numbers, at preview scale)
-function placePreview(v){
-  const f = $('meFr').style
-  f.translate = (v.x * PV) + 'px ' + (-v.up * PV) + 'px'
-  f.scale = String(v.size / 100)
 }
 const PV = 420 / 1010      // preview scale: 1HP's 1010px on the table is 420px here
 function previewMouth(open){
@@ -398,8 +395,38 @@ function previewMouth(open){
 }
 for(const [id, k, o] of SLIDERS){
   $(id).addEventListener('input', () => { $(o).textContent = $(id).value; if(k === 'at') $('mark').style.left = ($(id).value / 60 * 100) + '%'
-    if(k === 'up' || k === 'x' || k === 'size') placePreview({ ...SET, [k]: +$(id).value }) })      // the preview follows the drag
+    if(k === 'size') move({ size: +$(id).value }) })
   $(id).addEventListener('change', () => saveSet({ [k]: +$(id).value }))     // saved (and sent) once, on release
+}
+// ── DRAG YOURSELF (Castle, 2026-12-12) ───────────────────────────────────────
+// Anywhere on the picture moves YOU, never anybody else, so there is nothing to
+// lock. My own preview moves at once; everybody else (and the stream) gets about
+// ten updates a second, then the real state when I let go.
+const X = { pbp: 480, colour: 960, guest: 1440 }      // the chairs, as booth-table.html draws them
+let movedAt = 0
+function move(v, landed){
+  if(!mine || !me) return
+  const s = BoothCore.settings({ ...SET, ...v }), at = { pos: s.pos, up: s.up, size: s.size }
+  const f = $('table').contentWindow
+  try{ f.boothMove(me.id, at) }catch(e){}
+  if(ch && (landed || Date.now() - movedAt >= 100)){ movedAt = Date.now(); ch.send({ type:'broadcast', event:'p', payload:{ k: me.id, ...at } }) }
+  return at
+}
+{ let from = null, last = null
+  const g = $('grab')
+  g.addEventListener('pointerdown', e => { if(!mine) return
+    e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('drag')
+    from = { px: e.clientX, py: e.clientY, k: 1920 / g.clientWidth, x: BoothCore.across(SET, X[mine.seat], X[mine.seat]), up: SET.up }; last = null })
+  g.addEventListener('pointermove', e => { if(!from) return
+    last = move({ pos: from.x + (e.clientX - from.px) * from.k, up: from.up - (e.clientY - from.py) * from.k }) })
+  const drop = () => { if(!from) return; from = null; g.classList.remove('drag'); if(last) saveSet(last); last = null }
+  g.addEventListener('pointerup', drop); g.addEventListener('pointercancel', drop)
+  // the wheel (or two fingers on a trackpad) over the picture: bigger / smaller
+  let wheelT = null, size = null
+  g.addEventListener('wheel', e => { if(!mine) return
+    e.preventDefault(); size = Math.min(250, Math.max(30, (size ?? SET.size) - e.deltaY * .08))
+    const at = move({ size }); $('sSize').value = $('oSize').textContent = at.size
+    clearTimeout(wheelT); wheelT = setTimeout(() => { size = null; saveSet({ size: at.size }) }, 250) }, { passive:false })
 }
 addEventListener('keydown', e => {
   if(!/^[1-4]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return
@@ -482,6 +509,9 @@ function render(){
      : free ? `<button class="big" onclick="sitDown()">Sit down</button>`
      : `<div class="who empty">THE TABLE IS FULL (3 SEATS)</div>`)
   $('away').hidden = !mine
+  $('grab').classList.toggle('on', !!mine); $('moveBox').hidden = !mine
+  $('moveHint').textContent = mine ? 'Drag anywhere on the picture to move yourself. Scroll on it to get bigger or smaller. It is remembered for next time.'
+    : me.may_sit ? 'Sit down, then drag yourself wherever you want.' : ''
   $('awayBtn').textContent = mine && mine.away ? "I'm back" : 'Step away'
   $('awayBtn').classList.toggle('back', !!(mine && mine.away))
   $('awayHint').textContent = mine && mine.away
@@ -502,7 +532,7 @@ async function boot(){
   if(!me.signed_in){ render(); return }
   if(me.skin && !SET.skin) saveSet({ skin: me.skin })        // a login comes with its own skin, until they pick another
   say(BoothCore.whyNot(me))
-  if($('table').src === 'about:blank') $('table').src = 'booth-table.html'
+  if($('table').src === 'about:blank') $('table').src = 'booth-table.html?v=3'
   connect(); render()
 }
 window.boot = boot
