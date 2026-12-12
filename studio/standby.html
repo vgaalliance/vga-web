@@ -1428,7 +1428,7 @@
   .csh-vlink.hot{border-color:#ffce00;box-shadow:0 0 40px rgba(255,206,0,.4);}
   .csh-vlink.hot .l1{color:#ffce00;}
 </style>
-<link rel="stylesheet" href="standby-card.css?v=1">
+<link rel="stylesheet" href="standby-new.css?v=1">
 </head>
 <body>
   <div id="board">
@@ -1890,7 +1890,7 @@ async function loadUba(rk){
     renderRankBoard('ubarankContent', (rk||[]).filter(r=>r.level!=='amateur'), champs, bmf.map(b=>b.display_name))
     renderRankBoard('gflrankContent', (rk||[]).filter(r=>r.level==='amateur'), gflChamps)
     renderChamps(champs, bmf)
-    renderP4P(p4||[], champs)
+    renderP4P(p4||[], [...champs, ...bmf])
     renderFotm((fm||[])[0], champs, p4||[])
     // the real cards when every read answers; the text checklist when one does not
     if(!(await renderCardArt())) renderCards(sets||[], coll||[])
@@ -4467,14 +4467,14 @@ if(KIOSK.get('kiosk') === '1'){
 }else{
   loadAll()
 }
-loadCallouts(); setInterval(loadCallouts, 60000)
+loadCallouts(); setInterval(()=>loadCallouts(), 60000)   // by name: standby-new.js swaps it
 cycAll()          // the alternating names, on one page-wide timer
 mountPoster()     // all three are no-ops unless the files are actually there,
 mountPrize()      // and the scene stays out of the rotation until one loads
 mountCardFilm()
 </script>
-<!-- The fight card, UBA nights (2026-12-12): see-through bars and its own way in and out. ?card=old leaves it off. -->
-<script src="standby-card.js?v=1"></script>
+<!-- THE NEW LOOK + MOTION (2026-12-12), UBA nights only. ?look=old on this page's link leaves it all off. -->
+<script src="standby-new.js?v=1"></script>
 <!-- NEXT UP rides inside this page (Castle, 2026-12-12), so the Waiting scene stays one link.
      It is the next-up.html page itself in a see-through frame on top of everything: it listens to
      the control link on its own, draws nothing until NEXT UP is pressed, plays its own sound, and
