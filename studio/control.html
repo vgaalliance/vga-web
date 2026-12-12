@@ -2946,6 +2946,9 @@ function ubaDraw(){
    tale-of-the-tape inputs so its button is one press, all in one click. */
 window.ubaArm=i=>{
   const b=UBA.bouts[i]; if(!b) return
+  // A tape still up from the last fight comes down the moment a DIFFERENT fight is armed, so
+  // the next press of the tape button is a fresh open on the new two (Castle, 2026-12-12).
+  if(UBA.armed!==i && (tapeOn || LAST_TAPE.on)){ send({type:'tape', on:false}); setTapeBtn(false) }
   UBA.armed=i
   autoRoundsArm(b)
   document.getElementById('mnBoutA').value=b.a
