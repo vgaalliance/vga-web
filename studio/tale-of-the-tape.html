@@ -813,14 +813,20 @@ function playTape(){
   //
   // back to the pre-entrance state, or a replay starts from wherever the last
   // one finished and nothing appears to move
+  // NO FADES (Castle, 2026-12-12: "it still just fades all in or out"). Every piece now MOVES
+  // into place the way the fight clock's do: the card unrolls from its top edge, the rows flip
+  // down one at a time, the fighters slide in from the sides. Opacity is only ever a 0.12s
+  // switch so a piece is not seen edge-on, never the thing the eye follows.
   centerCol.style.transition = 'none';
-  centerCol.style.opacity = '0';
-  centerCol.style.transform = 'translateY(-26px) translateZ(0) scale(1.35)';
+  centerCol.style.opacity = '1';
+  centerCol.style.transform = 'none';
+  centerCol.style.clipPath = 'inset(-300px -300px 100% -300px)';
   // transform reset too, not just opacity: the exit now MOVES these, so a
   // replay after a hide would start them 10px off and never come back.
   boutLabel.style.transition = 'none'; boutLabel.style.opacity = '0'; boutLabel.style.transform = 'none';
   sponsorBar.style.transition = 'none'; sponsorBar.style.opacity = '0'; sponsorBar.style.transform = 'none';
-  statRows.forEach(r=>{ r.style.transition='none'; r.style.opacity='0'; r.style.transform='translateY(-14px)'; });
+  statRows.forEach(r=>{ r.style.transition='none'; r.style.opacity='0'; r.style.transformOrigin='50% 0'; r.style.transform='perspective(700px) rotateX(-90deg)'; });
+  sponsorBar.style.transformOrigin='50% 0'; sponsorBar.style.transform='perspective(700px) rotateX(-90deg)';
 
   if(window.__playWraps) window.__playWraps();
   if(window.__plateIn) window.__plateIn();
@@ -843,31 +849,33 @@ function playTape(){
   void tapeRoot.offsetWidth;
 
   // Now reveal the root, and start the inner entrance in the same pass.
-  tapeRoot.style.transition = 'opacity .28s ease';
+  tapeRoot.style.transition = 'none';
   tapeRoot.style.opacity = '1';
   tapeRoot.style.transform = 'none';
 
-  centerCol.style.transition = 'opacity 0.7s cubic-bezier(.16,.6,.25,1), transform 0.85s cubic-bezier(.16,.6,.25,1)';
-  centerCol.style.opacity = '1';
-  centerCol.style.transform = 'translateY(0) scale(1)';
+  centerCol.style.transition = 'clip-path 0.55s cubic-bezier(.16,.8,.3,1)';
+  centerCol.style.clipPath = 'inset(-300px -300px -300px -300px)';
 
   tapeTimers.push(setTimeout(()=>{
-    boutLabel.style.transition = 'opacity 0.55s ease-out';
+    boutLabel.style.transition = 'opacity 0.15s linear';
     boutLabel.style.opacity = '1';
-  }, 580));
+  }, 300));
 
-  statRows.forEach((row, i)=>{
+  // only the rows that are shown take a turn, so a hidden row leaves no gap in the rhythm
+  const shownRows = [...statRows].filter(r => r.style.display !== 'none');
+  shownRows.forEach((row, i)=>{
     tapeTimers.push(setTimeout(()=>{
-      row.style.transition = 'opacity 0.5s ease-out, transform 0.55s cubic-bezier(.16,.6,.25,1)';
+      row.style.transition = 'opacity 0.12s linear, transform 0.34s cubic-bezier(.16,.8,.3,1)';
       row.style.opacity = '1';
-      row.style.transform = 'translateY(0)';
-    }, 780 + i * 150));
+      row.style.transform = 'none';
+    }, 420 + i * 80));
   });
 
   tapeTimers.push(setTimeout(()=>{
-    sponsorBar.style.transition = 'opacity 0.55s ease-out';
+    sponsorBar.style.transition = 'opacity 0.12s linear, transform 0.34s cubic-bezier(.16,.8,.3,1)';
     sponsorBar.style.opacity = '1';
-  }, 780 + statRows.length * 150 + 160));
+    sponsorBar.style.transform = 'none';
+  }, 420 + shownRows.length * 80 + 60));
 }
 
 // Retract. Every other scene file answers an off command; this one had no way
@@ -908,37 +916,41 @@ function hideTape(){
   const topY = live.length ? live[0].getBoundingClientRect().top : 0;
   // Bottom row moves first and travels furthest; by the time the top row moves
   // they have all arrived, so the deck closes rather than smearing.
+  // Out is the build backwards: rows flip shut bottom first, the card rolls up, the fighters
+  // slide away. Nothing dissolves.
   [...live].reverse().forEach((row, i)=>{
-    const dy = topY - row.getBoundingClientRect().top;
     tapeTimers.push(setTimeout(()=>{
-      row.style.transition = 'transform .34s cubic-bezier(.5,0,.2,1), opacity .3s ease .12s';
-      row.style.transform  = `translateY(${dy}px) scale(0.985)`;
-      row.style.opacity    = i === live.length - 1 ? '1' : '0.55';
-    }, i * 55));
+      row.style.transformOrigin = '50% 0';
+      row.style.transition = 'transform .2s cubic-bezier(.5,0,.85,.45), opacity .08s linear .14s';
+      row.style.transform  = 'perspective(700px) rotateX(-90deg)';
+      row.style.opacity    = '0';
+    }, 40 + i * 45));
   });
 
   // The label and sponsor bar are not part of the deck -- they close inward so
   // the card reads as shutting, not as pieces leaving separately.
-  const collapse = live.length * 55 + 120;
+  const collapse = live.length * 45 + 200;
   tapeTimers.push(setTimeout(()=>{
-    boutLabel.style.transition = 'opacity .22s ease, transform .3s cubic-bezier(.5,0,.2,1)';
-    boutLabel.style.opacity = '0'; boutLabel.style.transform = 'translateY(10px)';
-    sponsorBar.style.transition = 'opacity .22s ease, transform .3s cubic-bezier(.5,0,.2,1)';
-    sponsorBar.style.opacity = '0'; sponsorBar.style.transform = 'translateY(-10px)';
+    boutLabel.style.transition = 'opacity .12s linear';
+    boutLabel.style.opacity = '0';
   }, collapse - 90));
+  // the sponsor bar is the last piece in, so it is the first piece out
+  sponsorBar.style.transformOrigin = '50% 0';
+  sponsorBar.style.transition = 'transform .2s cubic-bezier(.5,0,.85,.45), opacity .08s linear .14s';
+  sponsorBar.style.transform = 'perspective(700px) rotateX(-90deg)'; sponsorBar.style.opacity = '0';
 
   // Only once the deck is closed does the card itself go -- pulling back and
   // away, the reverse of the entrance's drop-in.
   tapeTimers.push(setTimeout(()=>{
     [[wrapL,-70],[wrapR,70]].forEach(([el,dx])=>{
       if(!el) return
-      el.style.transition = 'opacity .34s ease, transform .42s cubic-bezier(.55,0,.85,.35)';
-      el.style.opacity = '0'; el.style.transform = `translateX(${dx}px) scale(1.04)`;
+      el.style.transition = 'transform .36s cubic-bezier(.55,0,.85,.35), opacity .1s linear .26s';
+      el.style.opacity = '0'; el.style.transform = `translateX(${dx*5}px)`;
     });
-    centerCol.style.transition = 'opacity .26s ease, transform .38s cubic-bezier(.55,0,.85,.35)';
-    centerCol.style.opacity = '0';
-    centerCol.style.transform = 'translateY(-14px) scale(0.94)';
-    tapeRoot.style.transition = 'opacity .4s ease .08s';
+    centerCol.style.transition = 'clip-path .32s cubic-bezier(.55,0,.85,.35)';
+    centerCol.style.clipPath = 'inset(-300px -300px 100% -300px)';
+    // the root goes dark only after every piece has left: a switch, not a fade
+    tapeRoot.style.transition = 'opacity .01s linear .42s';
     tapeRoot.style.opacity = '0';
   }, collapse));
 }
@@ -1094,12 +1106,12 @@ window.__playWraps = function(){
   [[fighterWrapLeft,-60],[fighterWrapRight,60]].forEach(([el,dx])=>{
     el.style.transition = 'none';
     el.style.opacity = '0';
-    el.style.transform = `translateX(${dx}px) scale(1.08)`;
+    el.style.transform = `translateX(${dx*5}px)`;
   });
   requestAnimationFrame(()=>{
     requestAnimationFrame(()=>{
       [fighterWrapLeft,fighterWrapRight].forEach(el=>{
-        el.style.transition = 'opacity 0.8s cubic-bezier(.16,.6,.25,1), transform 0.95s cubic-bezier(.16,.6,.25,1)';
+        el.style.transition = 'opacity 0.12s linear, transform 0.65s cubic-bezier(.16,.8,.3,1)';
         el.style.opacity = '1';
         el.style.transform = 'translateX(0) scale(1)';
       });
