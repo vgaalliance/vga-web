@@ -1135,6 +1135,7 @@ function msgMarquee(){
 
 function showFlash(){
   const f=$('flash')
+  if(window.CORNER) CORNER.hide()   // both sit at mid-left: whatever was fired last has the spot
   // messages scroll; every other card auto-fits its one line
   let need=0
   if(f.dataset.kind==='msg') need=msgMarquee()
@@ -1352,7 +1353,19 @@ function handle(c){
     if(c.on===false || !c.d){
       const f=$('fighter')
       clearTimeout(fighterTimer)
+      if(window.CORNER) CORNER.hide()
       if(f.classList.contains('in')){ f.classList.remove('in'); f.classList.add('out') }
+      return
+    }
+    // THE CORNER FILE is the dossier now (corner-file.js). The old name bar is
+    // the fallback: it draws when that file did not load, or when the deck could
+    // not read the fights and so sent no `corner`.
+    if(c.d.corner && window.CORNER && window.CORNERCORE){
+      slotShow($('cfile'))
+      CORNER.show(c.d.corner).catch(e=>{ console.warn('[corner]', e); CORNER.hide(); drawDossier({ ...c.d, league: c.league || c.d.league }) })
+      clearTimeout(fighterTimer)
+      fighterTimer=setTimeout(()=>{ const f=$('fighter'); if(f.classList.contains('in')){ f.classList.remove('in'); f.classList.add('out') } }, 14000)
+      sfx.whoosh()
       return
     }
     drawDossier({ ...c.d, league: c.league || c.d.league })
@@ -1728,6 +1741,9 @@ const norm2 = v => String(v ?? '').trim().toLowerCase()
 // so firing a dossier mid-rotation drew the two on top of each other.
 const SLOT = ['flash','fighter','keys','cta']
 function slotShow(el){
+  // the corner file covers this whole corner, so it takes turns with all of it, a message post too
+  const corner = el.id === 'cfile'
+  if(!corner && window.CORNER) CORNER.hide()
   for(const id of SLOT){
     const o = $(id)
     if(!o || o === el) continue
@@ -1736,13 +1752,13 @@ function slotShow(el){
     // occupy the same space and hiding one for the other would be throwing
     // away a graphic for no reason. Every OTHER flash kind — bet, fact, CTA —
     // is still the wide card in the corner and still takes its turn.
-    if(o.id === 'flash' && o.dataset.kind === 'msg') continue
+    if(!corner && o.id === 'flash' && o.dataset.kind === 'msg') continue
     if(o.classList.contains('in')){ o.classList.remove('in'); o.classList.add('out') }
   }
   // the next-event promo sits in the same corner but shows with .show, not
   // .in, so it is handled here by name: anything taking the slot takes it down
   const nx = $('nextev'); if(nx && nx !== el) nx.classList.remove('show')
-  if(el.id === 'nextev') return
+  if(el.id === 'nextev' || corner) return
   el.classList.remove('out'); void el.offsetWidth; el.classList.add('in')
 }
 
@@ -2241,5 +2257,7 @@ if(new URLSearchParams(location.search).get('chatdemo')==='1'){
   for(let n=0;n<5;n++) add(); setInterval(add, 3000)
 }
 </script>
+<script src="corner-core.js"></script>
+<script src="corner-file.js"></script>
 </body>
 </html>

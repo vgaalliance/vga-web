@@ -12,6 +12,7 @@
    So rank comes from rankings_public (the newest list only), belts from
    titles_public, and fix() writes them over the card:
      rank              place in the division, or null (a champion has none)
+     prev_rank         their place on the list before this one, or null
      p4p               pound-for-pound place, or null when not on the list
      rank_weight_class the division they are ranked in (not always their own)
      is_champion       holds a full division belt at their own level
@@ -33,7 +34,7 @@
       if(r.scope==='overall') ix.p4p.set(k, +r.rank)
       else if(r.scope==='weight_class'){
         if(!ix.div.has(k)) ix.div.set(k, [])
-        ix.div.get(k).push({ rank:+r.rank, wc:r.weight_class })
+        ix.div.get(k).push({ rank:+r.rank, prev:+r.prev_rank||null, wc:r.weight_class })
       }
     }
     for(const t of titles||[]){
@@ -47,7 +48,7 @@
   // writes the true values over a fighter_cards row (which must carry slug and level)
   function fix(card, ix){
     if(!card) return card
-    const none={ rank:null, p4p:null, rank_weight_class:null, is_champion:false, champ_divs:[] }
+    const none={ rank:null, prev_rank:null, p4p:null, rank_weight_class:null, is_champion:false, champ_divs:[] }
     if(!ix) return Object.assign(card, none)
     const k=key(card.level, card.slug), belts=ix.belts.get(k)||[]
     const own=(ix.div.get(k)||[]).slice().sort((a,b)=>
@@ -55,6 +56,7 @@
     return Object.assign(card, none, {
       p4p: ix.p4p.get(k)||null, is_champion: belts.length>0, champ_divs: belts,
       rank: !belts.length && own ? own.rank : null,
+      prev_rank: !belts.length && own ? own.prev : null,
       rank_weight_class: belts[0] || (own ? own.wc : null) })
   }
 
@@ -66,7 +68,7 @@
     at=Date.now()
     const mine=held=(async()=>{
       const [r,t]=await Promise.all([
-        sb.from('rankings_public').select('level,scope,weight_class,rank,fighter_slug'),
+        sb.from('rankings_public').select('level,scope,weight_class,rank,prev_rank,fighter_slug'),
         sb.from('titles_public').select('kind,is_interim,weight_class,level,holder_slug')])
       if(r.error||t.error||!r.data||!t.data) throw new Error((r.error||t.error||{}).message||'no data')
       return index(r.data, t.data)

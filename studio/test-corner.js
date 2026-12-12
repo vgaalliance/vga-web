@@ -1,0 +1,26 @@
+// node studio/test-corner.js: the cases are fighters on the real UBA Toronto (17) card.
+const {corner,lines}=require('./corner-core.js')
+let n=0,bad=0
+const eq=(a,b,m)=>{ n++; if(JSON.stringify(a)!==JSON.stringify(b)){ bad++; console.log('✗',m,'\n   got',JSON.stringify(a),'want',JSON.stringify(b)) } }
+const f=(r,o={})=>({won:r==='W'?true:r==='L'?false:null,bout_level:'pro',opponent_name:'X',method:'decision',...o})
+const card=(o={})=>({display_name:'X',level:'pro',wins:4,losses:5,draws:0,weight_class:'middleweight',champ_divs:[],...o})
+const hi=(c,fs,o)=>corner(card(c),fs,o).highlight
+eq(hi({champ_divs:['middleweight']},[],{tonight:true,title:true,titleDiv:'middleweight'}),'Defends the title tonight','the champion')
+eq(hi({},[],{tonight:true,title:true,titleDiv:'middleweight'}),'Title shot tonight','the challenger')
+eq(hi({champ_divs:['middleweight']},[],{tonight:true,title:true,titleDiv:'heavyweight'}),'Title shot tonight','a champion going for another belt')
+let c=corner(card({wins:0,losses:0,am_wins:4,am_losses:2,am_draws:1}),[f('W',{bout_level:'amateur'}),f('D',{bout_level:'amateur',method:'draw'}),f('L',{bout_level:'amateur'})],{tonight:true,opp:'Y'})
+eq([c.record,c.recordLabel,c.form,c.formLabel,c.highlight],['4-2-1','GFL record',['L','D','W'],'GFL fights','Pro debut tonight'],'a pro debut shows GFL, and says so')
+c=corner(card({wins:2,losses:0,am_wins:2}),[f('W'),f('W'),f('W',{bout_level:'amateur'}),f('W',{bout_level:'amateur'})],{tonight:true,opp:'Y'})
+eq([c.record,c.form,c.highlight],['2-0',['W','W'],'Unbeaten as a pro'],'the boxes match the record above them')
+eq(corner(card(),[f('W'),f(null,{method:'No Contest'}),f(null,{method:'cancelled'}),f('L',{bout_level:'pre'}),f('W',{off_record:true})]).form,['L','W'],'no contest, cancelled and off-record get no box; older fights do')
+eq(corner(card(),[..."WLWWLLW"].map(r=>f(r))).form,['L','W','W','L','W'],'five boxes, newest on the right')
+eq(hi({},[f('W'),f('W'),f('W'),f('L')]),'3 wins in a row','a run')
+eq(hi({rank:9,prev_rank:11,rank_weight_class:'lightweight'},[f('W',{opp_rank:2})]),'Up 2 spots to #9','a climb comes before a big win')
+eq(hi({rank:8,prev_rank:9},[f('W',{opp_rank:15,opponent_name:'M4'}),f('L',{opp_rank:1}),f('W',{opp_rank:7,opponent_name:'Boiled One'})]),'Beat #7 Boiled One','the best-ranked fighter they BEAT')
+eq([hi({},[],{gym:'PKO Gym'}),hi({},[],{gym:'No Time'})],['Trains at PKO Gym','Trains at No Time gym'],'the gym')
+eq([hi({},[],{opp:'Big woo',tonight:true}),hi({},[],{opp:'Big woo'}),hi({},[])],['Tonight vs Big woo','Next vs Big woo','discord.gg/uba'],'there is always a line')
+eq(hi({level:'amateur',wins:3,losses:0},[]),'Unbeaten in GFL','an amateur')
+c=corner(card({level:'amateur',wins:1,losses:1}),[f('W',{bout_level:'amateur'}),f('L')]); eq([c.recordLabel,c.form],['Record',['W']],'an amateur: their own record and fights')
+eq([corner(card({rank:6,rank_weight_class:'light_heavyweight'})).tag,corner(card()).tag,corner(card({champ_divs:['middleweight','light_heavyweight'],p4p:2})).tag],['#6 Light heavyweight','Middleweight','Middleweight & Light heavyweight champion'],'the division they are ranked in')
+eq([lines('Jaybocka'),lines('iron Micheal Chandler'),lines('')],[['Jaybocka'],['iron Micheal','Chandler'],['']],'two lines for a long name')
+console.log(bad?`\n${bad} of ${n} FAILED`:`corner: ${n} assertions passed`); process.exit(bad?1:0)

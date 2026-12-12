@@ -25,6 +25,7 @@ eq(f('am').is_champion,false,'an amateur belt is not a pro belt')
 eq(f('JAYBOCKA ').rank,1,'slug case and spaces do not matter')
 eq([R.fix({slug:'jaybocka',rank:9,is_champion:true},null).rank,R.fix({slug:'x',is_champion:true},null).is_champion],[null,false],'lists unreadable: no rank, never an old one')
 eq(R.fix(null,ix),null,'no card, no crash')
+eq(R.fix({slug:'up',level:'pro'},R.index([{...d('up','lightweight',9),prev_rank:11}],[])).prev_rank,11,'the place before this one rides along')
 ;(async()=>{
   let calls=0,fail=true
   const sb={from:t=>({select:async()=>{calls++;return fail?{data:null,error:{message:'down'}}:{data:t==='rankings_public'?[d('a','heavyweight',4)]:[],error:null}}})}

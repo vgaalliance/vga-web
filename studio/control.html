@@ -680,6 +680,11 @@
         <span id="autoSays" style="color:var(--gdim);font-size:16px"></span>
       </div>
     </div>
+    <!-- THE CORNER FILE (the dossier) plays in the break, so its two buttons sit
+         right under the round timer (Castle, 2026-12-12). -->
+    <p class="mgrp">BETWEEN ROUNDS</p>
+    <h5>Corner file — the two fighters in this bout</h5>
+    <div class="row" id="fArmed" style="margin-bottom:8px"><span style="color:var(--gdim);font-size:15px">arm a bout in the tracker and its two fighters appear here</span></div>
     <!-- GROUPED IN SHOW ORDER (Castle, 2026-10-24), the same way the standby
          views were: what runs all fight, then what you fire to promote, then
          fighter info, the money, and the hand-typed pieces last. Same buttons,
@@ -752,11 +757,9 @@
       <span id="nextevHint" style="color:var(--gdim);font-size:16px"></span>
     </div>
     <p class="mgrp">FIGHTER INFO</p>
-    <h5>Fighter name bar — lower third</h5>
-    <!-- THE ARMED BOUT FIRST (Castle, 2026-10-26): the name bar is nearly always
-         one of the two fighters in the fight that is on, so they are one tap.
-         Search stays below for anybody else (a guest, an interview). -->
-    <div class="row" id="fArmed" style="margin-bottom:8px"><span style="color:var(--gdim);font-size:15px">arm a bout in the tracker and its two fighters appear here</span></div>
+    <h5>Corner file — anybody else</h5>
+    <!-- The two fighters in the armed bout are up top, under BETWEEN ROUNDS.
+         Search is for anybody else (a guest, an interview). -->
     <div class="row">
       <input id="fq" placeholder="QUERY FIGHTER NAME…" onkeydown="if(event.key==='Enter')searchFighter()">
       <button onclick="searchFighter()">Search</button>
@@ -899,6 +902,7 @@
 <script src="sponsors.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="rank-core.js"></script>
+<script src="corner-core.js"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -1323,7 +1327,23 @@ window.searchFighter=async()=>{
     box.appendChild(b)
   })
 }
-const DOSS_COLS='id,slug,level,display_name,nickname,wins:headline_wins,losses:headline_losses,draws:headline_draws,ko_wins:headline_ko_wins,weight_class,country,height,reach,stance'
+const DOSS_COLS='id,slug,level,display_name,nickname,wins:headline_wins,losses:headline_losses,draws:headline_draws,ko_wins:headline_ko_wins,weight_class,country,height,reach,stance,am_wins,am_losses,am_draws'
+// What the corner file says, or null when the fights cannot be read: the overlay
+// then draws the old name bar, never a fighter with no fights.
+async function cornerOf(f, opp, tonight, event){
+  try{
+    const [{ data:fights, error }, { data:gy }, ix] = await Promise.all([
+      sb.from('fighter_matches').select('won,method,bout_level,off_record,opponent_name,opponent_slug,event_date,created_at')
+        .eq('fighter_id',f.id).eq('status','completed').order('event_date',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(40),
+      sb.from('fighter_gyms_public').select('gym').eq('slug',f.slug).limit(1),
+      RANKCORE.load(sb)])
+    if(error||!fights) throw new Error(error?error.message:'no fights read')
+    for(const m of fights) m.opp_rank = ix ? RANKCORE.fix({ slug:m.opponent_slug, level:f.level }, ix).rank : null
+    const bout = tonight ? UBA.bouts.find(b=>b.a===f.display_name||b.b===f.display_name) : null
+    return CORNERCORE.corner(f, fights, { tonight, opp, event, gym:gy&&gy[0]&&gy[0].gym,
+      title:!!(bout&&bout.title), titleDiv:bout&&bout.wc ? bout.wc.toLowerCase().replace(/ /g,'_') : null })
+  }catch(e){ console.warn('[corner] sending the plain name bar instead:', e.message); return null }
+}
 async function dossierSend(f){
   await RANKCORE.fixAll(sb, [f])   // division rank, pound for pound, real belts: rank-core.js
   let next=null
@@ -1334,7 +1354,8 @@ async function dossierSend(f){
   let tonight=false
   if(nm&&nm[0]){ tonight = !!(window.UBA && UBA.name && nm[0].event_name===UBA.name)
     next = tonight ? `vs ${nm[0].opponent_name}` : `vs ${nm[0].opponent_name} · ${nm[0].event_name}` }
-  send({type:'fighter',d:{
+  const corner=await cornerOf(f, nm&&nm[0]&&nm[0].opponent_name, tonight, nm&&nm[0]&&nm[0].event_name)
+  send({type:'fighter',d:{ corner,
     name:f.display_name, nickname:f.nickname,
     record:`${f.wins}-${f.losses}-${f.draws}`, ko:f.ko_wins,
     rank:f.rank, p4p:f.p4p, weight:cap((f.champ_divs||[]).join(' & ')||f.rank_weight_class||f.weight_class),
