@@ -3089,6 +3089,12 @@ function drawSwatches(){
     })
   })
   try{ if(UBA.bouts.length) ubaDraw() }catch(e){}   // the tracker's names wear these colours
+  // ...and so do the two name boxes in the CLOCK section: a faint fill and a bar down the
+  // outer edge in each corner's colour, so the game lobby can be set straight from here.
+  ;[['clkNameL','ubaColorL','Left'],['clkNameR','ubaColorR','Right']].forEach(([id,src,side])=>{
+    const el=document.getElementById(id), col=document.getElementById(src).value; if(!el) return
+    el.style.backgroundImage=`linear-gradient(${col}40,${col}40)`
+    el.style['border'+side]=`6px solid ${col}` })
 }
 // the deck's global button rule adds [ ] brackets — strip them on swatches
 const _swStyle=document.createElement('style')
