@@ -1716,6 +1716,7 @@ window.fireNextEvent=async(scope='all')=>{
 window.hideNextEvent=()=>send({type:'nextev', show:false})
 
 window.matchTimer=secs=>{ if(isSolo() && AUTO.on){ autoRoundsStart(secs); return }
+  autoRoundsStop(false)   // a plain timer pressed with auto off: the fight is being run by hand, so auto forgets its place
   send({type: isSolo()?'clocktimer':'matchtimer', secs}) }
 window.hideTimer=()=>{ autoRoundsStop(false); send({type: isSolo()?'clocktimer':'matchtimer', on:false}) }
 
@@ -1732,8 +1733,14 @@ const AUTO_BREAK = 60, AUTO_OFF_AT = 15, AUTO_BACK_AT = 5   // the clock leaves 
 function autoSay(t){ const el=document.getElementById('autoSays'); if(el) el.textContent=t||'' }
 function autoDraw(){ const b=document.getElementById('autoRdsBtn'); if(b) b.textContent=AUTO.total+' rounds'
   const c=document.getElementById('autoRounds'); if(c) c.checked=AUTO.on }
-window.autoRoundsSet=on=>{ AUTO.on=!!on; localStorage.setItem('vga.autoRounds', on?'1':'0'); if(!on) autoRoundsStop(false); autoDraw()
-  autoSay(on?'':'off: the timer buttons are plain timers') }
+// OFF mid-fight does not lose the place: auto keeps time silently and sends nothing. Back ON, it
+// puts the clock on the right round and the right time left, and carries on from there.
+window.autoRoundsSet=on=>{ AUTO.on=!!on; localStorage.setItem('vga.autoRounds', on?'1':'0'); autoDraw()
+  const a=AUTO.run
+  if(on && a){ const left=Math.max(1, Math.ceil((a.ends-Date.now())/1000))
+    if(a.kind==='round') mnRound(a.round); else send({type:'round', n:a.round, label:'BREAK'})
+    send({type:'clocktimer', secs:left}); autoTick() }
+  else autoSay(on ? '' : (a ? 'off: still keeping time. Tick it again to carry on from here.' : 'off: the timer buttons are plain timers')) }
 window.autoRoundsFlip=()=>{ AUTO.total = AUTO.total===3 ? 5 : 3; autoDraw() }
 // called by ARM: the card decides the length, and a new bout always starts clean
 function autoRoundsArm(b){ autoRoundsStop(false)
@@ -1747,6 +1754,7 @@ window.autoRoundsStop=(say)=>{ if(AUTO.run){ clearInterval(AUTO.tick); AUTO.run=
   if(AUTO.hidClock && !window._clockOn){ clockToggle() } AUTO.hidClock=false } }
 function autoPhase(kind, round, secs){
   AUTO.run = { kind, round, secs, ends: Date.now() + secs*1000, len: AUTO.run ? AUTO.run.len : secs, offDone:false }
+  if(!AUTO.on) return   // auto is off: keep the place, send nothing
   if(kind==='round'){ mnRound(round) } else { send({type:'round', n:round, label:'BREAK'}) }
   send({type:'clocktimer', secs})
 }
@@ -1758,17 +1766,17 @@ function autoRoundsStart(secs){
 }
 function autoTick(){ const a=AUTO.run; if(!a) return
   const left = Math.max(0, Math.ceil((a.ends - Date.now())/1000)), mm = Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
-  const last = a.kind==='round' && a.round>=AUTO.total
-  autoSay(a.kind==='round' ? 'Round '+a.round+' of '+AUTO.total+' · '+mm+(last?' · clock leaves at 0:15':'') : 'Break · '+mm+' · clock is off, back 0:05 into round '+(a.round+1))
+  const last = a.kind==='round' && a.round>=AUTO.total, live = AUTO.on
+  if(live) autoSay(a.kind==='round' ? 'Round '+a.round+' of '+AUTO.total+' · '+mm+(last?' · clock leaves at 0:15':'') : 'Break · '+mm+' · clock is off, back 0:05 into round '+(a.round+1))
   // back in, 5 seconds into the round, if it was auto that took it off for the break
-  if(a.kind==='round' && AUTO.hidClock && !a.offDone && a.secs-left>=AUTO_BACK_AT){ AUTO.hidClock=false; if(!window._clockOn) clockToggle() }
-  if(last && !a.offDone && left<=AUTO_OFF_AT){ a.offDone=true
+  if(live && a.kind==='round' && AUTO.hidClock && !a.offDone && a.secs-left>=AUTO_BACK_AT){ AUTO.hidClock=false; if(!window._clockOn) clockToggle() }
+  if(live && last && !a.offDone && left<=AUTO_OFF_AT){ a.offDone=true
     if(window._clockOn){ clockToggle(); AUTO.hidClock=true } }
   if(left>0) return
   if(a.kind==='round'){
-    if(a.round>=AUTO.total){ clearInterval(AUTO.tick); AUTO.run=null; autoSay('Fight over · '+AUTO.total+' rounds done'); return }
+    if(a.round>=AUTO.total){ clearInterval(AUTO.tick); AUTO.run=null; if(live) autoSay('Fight over · '+AUTO.total+' rounds done'); return }
     const len=a.len; autoPhase('break', a.round, AUTO_BREAK); AUTO.run.len=len
-    if(window._clockOn){ clockToggle(); AUTO.hidClock=true }          // the clock leaves for the break
+    if(live && window._clockOn){ clockToggle(); AUTO.hidClock=true }          // the clock leaves for the break
   } else { const len=a.len; autoPhase('round', a.round+1, len); AUTO.run.len=len }
 }
 setTimeout(autoDraw, 0)
