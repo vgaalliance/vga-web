@@ -1032,7 +1032,7 @@
 <script src="flag-codes.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="rank-core.js"></script>
+<script src="rank-core.js?v=4"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -1362,7 +1362,7 @@ function handle(c){
     // not read the fights and so sent no `corner`.
     if(c.d.corner && window.CORNER && window.CORNERCORE){
       slotShow($('cfile'))
-      CORNER.show(c.d.corner).catch(e=>{ console.warn('[corner]', e); CORNER.hide(); drawDossier({ ...c.d, league: c.league || c.d.league }) })
+      CORNER.show(CORNERCORE.complete(c.d)).catch(e=>{ console.warn('[corner]', e); CORNER.hide(); drawDossier({ ...c.d, league: c.league || c.d.league }) })
       clearTimeout(fighterTimer)
       fighterTimer=setTimeout(()=>{ const f=$('fighter'); if(f.classList.contains('in')){ f.classList.remove('in'); f.classList.add('out') } }, 14000)
       sfx.whoosh()
@@ -2257,7 +2257,8 @@ if(new URLSearchParams(location.search).get('chatdemo')==='1'){
   for(let n=0;n<5;n++) add(); setInterval(add, 3000)
 }
 </script>
-<script src="corner-core.js"></script>
-<script src="corner-file.js"></script>
+<!-- ?v= : a browser keeps these files for ten minutes, so bump it in BOTH pages whenever one changes -->
+<script src="corner-core.js?v=4"></script>
+<script src="corner-file.js?v=4"></script>
 </body>
 </html>

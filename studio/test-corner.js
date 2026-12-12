@@ -1,5 +1,5 @@
 // node studio/test-corner.js: the cases are fighters on the real UBA Toronto (17) card.
-const {corner,lines}=require('./corner-core.js')
+const {corner,complete,lines}=require('./corner-core.js')
 let n=0,bad=0
 const eq=(a,b,m)=>{ n++; if(JSON.stringify(a)!==JSON.stringify(b)){ bad++; console.log('✗',m,'\n   got',JSON.stringify(a),'want',JSON.stringify(b)) } }
 const f=(r,o={})=>({won:r==='W'?true:r==='L'?false:null,bout_level:'pro',opponent_name:'X',method:'decision',...o})
@@ -27,4 +27,7 @@ eq([corner(card({wins:8,losses:0}),[f('W')]).form,corner(card({wins:2,losses:0})
 eq([corner(card({wins:4,losses:7}),[f('L'),f('W')]).form,corner(card({wins:8,losses:0,draws:1}),[f('W')]).form],[['L','W','N/A'],['W','N/A','N/A']],'a mixed record is never guessed: N/A, and it comes last')
 eq(corner(card({ko_wins:1,height:'68',reach:'71',stance:'southpaw'})).facts,[['KO wins','1'],['Height','5\'8"'],['Reach','71"'],['Stance','Southpaw']],'the facts, in order')
 eq(corner(card({ko_wins:0,height:'72',reach:null,stance:null})).facts,[['Height','6\'0"']],'a missing fact is left out, never a dash')
+c=complete({ko:2,height:'67',reach:'66',stance:'switch',corner:{form:['L','W','L','W','W']}})
+eq([c.form,c.facts.map(x=>x[0])],[['W','W','L'],['KO wins','Height','Reach','Stance']],'a card from an older control link is finished by the overlay')
+eq(complete({ko:2,corner:{form:['W','N/A','N/A'],facts:[]}}),{form:['W','N/A','N/A'],facts:[]},'a current one is left alone')
 console.log(bad?`\n${bad} of ${n} FAILED`:`corner: ${n} assertions passed`); process.exit(bad?1:0)

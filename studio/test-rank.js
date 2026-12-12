@@ -37,7 +37,7 @@ eq(R.fix({slug:'up',level:'pro'},R.index([{...d('up','lightweight',9),prev_rank:
   const fs=require('fs')
   for(const g of ['control.html','overlay.html','vo-highlight.html','fan-cam.html','vertical.html','rankings-at-stake.html']){
     const s=fs.readFileSync(__dirname+'/'+g,'utf8')
-    eq([s.includes('src="rank-core.js"'),s.includes('RANKCORE.')],[true,true],g+' reads its ranks and belts through rank-core.js')
+    eq([/src="rank-core\.js(\?v=\d+)?"/.test(s),s.includes('RANKCORE.')],[true,true],g+' reads its ranks and belts through rank-core.js')
   }
   console.log(bad?`\n${bad} of ${n} FAILED`:`rank: ${n} assertions passed`); process.exit(bad?1:0)
 })()

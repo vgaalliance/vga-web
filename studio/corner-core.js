@@ -29,6 +29,16 @@
   /* card    a fighter_cards row after RANKCORE.fix (rank, prev_rank, p4p, champ_divs …)
      fights  fighter_matches, newest first; opp_rank is the opponent's division place now
      o       { tonight, opp, event, title, titleDiv, gym } about the next fight and the gym */
+  const facts=c=>[['KO wins',+c.ko_wins>0?String(+c.ko_wins):''],['Height',feet(c.height)],['Reach',inches(c.reach)],['Stance',cap(c.stance)]].filter(x=>x[1]&&x[1]!=='0')
+  /* A control link still running an older file sends a card without the facts, and
+     its boxes oldest first. The overlay finishes the card from the rest of the same
+     message, so the two pages never have to be refreshed in step. */
+  function complete(d){
+    const c=d.corner
+    if(c.facts) return c
+    const form=(c.form||[]).slice().reverse().slice(0,3); while(form.length<3) form.push('N/A')
+    return { ...c, form, facts:facts({ ko_wins:d.ko, height:d.height, reach:d.reach, stance:d.stance }) }
+  }
   function corner(card, fights, o){
     o=o||{}
     const am=card.level==='amateur', n=(+card.wins||0)+(+card.losses||0)+(+card.draws||0)
@@ -61,7 +71,7 @@
       record: gfl ? rec(card.am_wins,card.am_losses,card.am_draws) : rec(card.wins,card.losses,card.draws),
       recordLabel: gfl ? 'GFL record' : 'Record',
       form, formLabel: gfl ? 'GFL fights' : 'Recent fights',
-      facts: [['KO wins',+card.ko_wins>0&&!gfl?String(+card.ko_wins):''],['Height',feet(card.height)],['Reach',inches(card.reach)],['Stance',cap(card.stance)]].filter(x=>x[1]&&x[1]!=='0'),
+      facts: facts(gfl ? {...card,ko_wins:0} : card),
       highlight }
   }
   // a name of several words goes on two lines, split where the halves are closest in length
@@ -72,5 +82,5 @@
       if(m<best){ best=m; out=[a,b] } }
     return out
   }
-  return { corner, lines }
+  return { corner, complete, lines }
 })
