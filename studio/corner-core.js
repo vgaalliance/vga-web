@@ -8,6 +8,9 @@
    · The boxes are the fights BEHIND THE RECORD ABOVE THEM: a pro's GFL fights
      are left out, or a 2-0 stands next to four boxes. A pro who has not fought
      as a pro yet shows the GFL record and the GFL fights, and both say GFL.
+   · Many fights from before UBA are only a number in the record, not a row. When
+     the record is all wins (or all losses) those fights are known anyway, so the
+     empty boxes are filled. A mixed record is never guessed at.
    · A No Contest and a cancelled bout are not results, so they get no box.
    · The highlight is the first of these that is true. The last one always is. */
 (function(root, factory){
@@ -29,6 +32,9 @@
     const gfl=!am && n===0 && amN>0
     const mine=(fights||[]).filter(f=>!f.off_record && result(f) && (f.bout_level==='amateur')===(am||gfl))
     let run=0; while(mine[run] && result(mine[run])==='W') run++
+    const form=mine.slice(0,5).map(result), [W,L,D]=(gfl?[card.am_wins,card.am_losses,card.am_draws]:[card.wins,card.losses,card.draws]).map(x=>+x||0)
+    const only=W&&!L&&!D ? 'W' : L&&!W&&!D ? 'L' : null
+    while(only && form.length<Math.min(5,W+L)) form.push(only)
     const best=mine.filter(f=>result(f)==='W' && +f.opp_rank>0).sort((a,b)=>a.opp_rank-b.opp_rank)[0]
     const up=card.rank && card.prev_rank ? card.prev_rank-card.rank : 0
     const belts=card.champ_divs||[]
@@ -49,7 +55,7 @@
       p4p: card.p4p ? `#${card.p4p} P4P` : '',
       record: gfl ? rec(card.am_wins,card.am_losses,card.am_draws) : rec(card.wins,card.losses,card.draws),
       recordLabel: gfl ? 'GFL record' : 'Record',
-      form: mine.slice(0,5).map(result).reverse(), formLabel: gfl ? 'GFL fights' : 'Recent fights',
+      form: form.reverse(), formLabel: gfl ? 'GFL fights' : 'Recent fights',
       highlight }
   }
   // a name of several words goes on two lines, split where the halves are closest in length
