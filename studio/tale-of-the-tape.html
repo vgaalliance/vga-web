@@ -3220,5 +3220,48 @@ function hideEmptyRows(){
   }
 }
 </script>
+<script>
+/* SNAP TOGETHER (Castle's pick, 2026-12-12): the panel builds from small pieces, each with its own
+   direction, the way the fight clock does. The panel opens from a slit, the wings slide out from
+   behind it, the logo drops, the title wipes, and in every row the left value comes from the left,
+   the right value from the right and the label flips. The FIGHTERS are not touched here: they
+   slide in and out as playTape / hideTape already move them (his call: no wipe, no lines on them).
+   It rides on top of playTape / hideTape as Web Animations, which outrank the inline styles those
+   two set, so the panel's own unroll and row flips are pinned still while this runs. OUT is the
+   same build backwards, squeezed into 0.7s so it ends before hideTape switches the root off.
+   If any of this throws, the page's own motion underneath is what shows. */
+(function(){
+  const $=id=>document.getElementById(id)
+  const OPEN='inset(-300px -300px -300px -300px)', EO='cubic-bezier(.16,.8,.3,1)', EI='cubic-bezier(.5,0,.85,.45)'
+  let live=[], specs=[], killT=0
+  const kill=()=>{ clearTimeout(killT); live.forEach(a=>{ try{ a.cancel() }catch(e){} }); live=[] }
+  const pin=(el,props)=>{ if(el) live.push(el.animate([props,props],{duration:1,fill:'both'})) }
+  const piece=(el,frames,delay,dur)=>{ if(!el) return; specs.push({el,frames,delay,dur}); live.push(el.animate(frames,{delay,duration:dur,easing:EO,fill:'both'})) }
+  const rows=()=>[...document.querySelectorAll('#statRows .stat-row')].filter(r=>r.style.display!=='none')
+  const pins=()=>{ pin($('centerCol'),{clipPath:OPEN,opacity:1,transform:'none'}); pin($('boutLabel'),{opacity:1,transform:'none'}); pin($('sponsorBar'),{opacity:1,transform:'none'}); rows().forEach(r=>pin(r,{opacity:1,transform:'none'})) }
+  function build(){
+    piece($('centerCol'),[{clipPath:'inset(50% -300px 50% -300px)'},{clipPath:OPEN}],0,300)
+    piece($('railWrapLeft'),[{transform:'translateX(70px)',opacity:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],190,280)
+    piece($('railWrapRight'),[{transform:'translateX(-70px)',opacity:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],190,280)
+    piece($('tapeMark'),[{transform:'translateY(-46px) scale(1.35)',opacity:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],230,260)
+    piece($('boutTitleText'),[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],300,260)
+    piece($('boutSubtitleText'),[{opacity:0,letterSpacing:'14px'},{opacity:1,letterSpacing:''}],370,280)
+    const rs=rows()
+    rs.forEach((r,i)=>{ const t=430+i*70
+      piece(r.querySelector('.stat-label'),[{transform:'perspective(300px) rotateX(-90deg)',opacity:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],t,240)
+      piece(r.querySelector('.stat-val.left'),[{transform:'translateX(-56px)',opacity:0},{opacity:1,offset:.35},{transform:'none',opacity:1}],t+20,240)
+      piece(r.querySelector('.stat-val.right'),[{transform:'translateX(56px)',opacity:0},{opacity:1,offset:.35},{transform:'none',opacity:1}],t+55,240) })
+    piece($('sponsorBar'),[{transform:'perspective(500px) rotateX(90deg)',opacity:0,transformOrigin:'50% 100%'},{opacity:1,offset:.3},{transform:'none',opacity:1,transformOrigin:'50% 100%'}],430+rs.length*70+40,260)
+  }
+  const origIn=window.__playWraps, origOut=window.__plateOut
+  window.__playWraps=function(){ if(origIn) origIn(); try{ kill(); specs=[]; pins(); build() }catch(e){ console.warn('[tape] snap in', e); kill() } }
+  window.__plateOut=function(){ if(origOut) origOut()
+    try{ kill(); pins()
+      const end=Math.max(1,...specs.map(x=>x.delay+x.dur)), k=700/end
+      specs.forEach(x=>{ if(x.el.isConnected) live.push(x.el.animate(x.frames,{delay:(end-(x.delay+x.dur))*k,duration:Math.max(90,x.dur*k),easing:EI,direction:'reverse',fill:'both'})) })
+      killT=setTimeout(kill,1600)
+    }catch(e){ console.warn('[tape] snap out', e); kill() } }
+})()
+</script>
 </body>
 </html>
