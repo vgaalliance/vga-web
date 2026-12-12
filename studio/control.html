@@ -1748,13 +1748,12 @@ window.autoRoundsFlip=()=>{ AUTO.total = AUTO.total===3 ? 5 : 3; autoDraw() }
 // called by ARM: the card decides the length, and a new bout always starts clean
 function autoRoundsArm(b){ autoRoundsStop(false)
   AUTO.total = (b && b.rounds) ? b.rounds : (b && b.title ? 5 : 3); autoDraw()
-  if(AUTO.hidClock && !window._clockOn) clockToggle()            // auto took the clock off for the last fight: put it back
-  AUTO.hidClock=false
+  // The clock stays off between fights (Castle, 2026-12-12). It comes in 5 seconds after the timer is pressed.
   if(MN.round!==1) mnRound(1)
-  autoSay(AUTO.on ? AUTO.total+' rounds. Press a timer to start.' : '') }
-window.autoRoundsStop=(say)=>{ if(AUTO.run){ clearInterval(AUTO.tick); AUTO.run=null; if(say) autoSay('stopped')
-  // stopped while auto had the clock off for a break: put it back, or it is lost off screen
-  if(AUTO.hidClock && !window._clockOn){ clockToggle() } AUTO.hidClock=false } }
+  autoSay(AUTO.on ? AUTO.total+' rounds. Press a timer to start'+(window._clockOn?'.':'; the clock comes in 5 seconds after.') : '') }
+window.autoRoundsStop=(say)=>{ if(AUTO.run){ const a=AUTO.run; clearInterval(AUTO.tick); AUTO.run=null; if(say) autoSay('stopped')
+  // stopped while auto had the clock off for a BREAK: put it back, or it is lost off screen mid-fight
+  if(a.kind==='break' && AUTO.hidClock && !window._clockOn){ clockToggle() } AUTO.hidClock=false } }
 function autoPhase(kind, round, secs){
   AUTO.run = { kind, round, secs, ends: Date.now() + secs*1000, len: AUTO.run ? AUTO.run.len : secs, offDone:false }
   if(!AUTO.on) return   // auto is off: keep the place, send nothing
@@ -1765,6 +1764,7 @@ function autoRoundsStart(secs){
   clearInterval(AUTO.tick); AUTO.run=null
   const r = Math.min(Math.max(MN.round||1, 1), AUTO.total)
   autoPhase('round', r, secs); AUTO.run.len = secs
+  if(!window._clockOn) AUTO.hidClock = true   // pressing the timer starts the fight: an off clock comes in 5 seconds later
   AUTO.tick = setInterval(autoTick, 250); autoTick()
 }
 function autoTick(){ const a=AUTO.run; if(!a) return
