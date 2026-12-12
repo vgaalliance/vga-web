@@ -596,6 +596,17 @@
       <span class="only-ubae" style="color:var(--gdim);font-size:15px">retires itself after 3 min</span>
       <span class="only-uba" style="color:var(--gdim);font-size:15px">retires itself after 3 min</span>
     </div>
+    <!-- NEXT UP: the full-screen opening for the bout about to walk (next-up.html, 15s,
+         clears itself). Same two fighters as the tape: the armed bout, or the two names
+         typed above. The second button is the same graphic with "YOUR NEW | MAIN EVENT"
+         on the stripe, for the night the main event changes. -->
+    <h5>Next up — the 15-second opening for this bout (plays once, clears itself)</h5>
+    <div class="row">
+      <button id="nextUpBtn" onclick="nextUp()">▶ NEXT UP</button>
+      <button id="nextUpNewBtn" onclick="nextUp('newmain')">▶ YOUR NEW MAIN EVENT</button>
+      <button onclick="nextUpOff()">■ Take it down</button>
+      <span style="color:var(--gdim);font-size:15px" id="nextUpSays"></span>
+    </div>
     <!-- THE VO HIGHLIGHT LIVES HERE, NOT IN MATCH (moved 2026-08-29).
          It is a 45-second pre-fight package about the two fighters — the same
          job as the tale of the tape, pressed in the same breath, and it is
@@ -1897,6 +1908,44 @@ window.mnTape=async()=>{
   send({type:'tape', d:{ title, subtitle, left:F(A), right:F(B), league:tapeMark(),
     sponsor:SPONSOR, sponsorFull:SPONSOR_FULL, sponsorUrl:SPONSOR_URL, sponsorCode:SPONSOR_CODE }})
 }
+
+// NEXT UP (next-up.html). It names the same two fighters as the tape -- the armed
+// bout, or the two names typed -- and looks each one up for the nickname and the
+// roster photo. The stripe's right tag is the bout's place on the card, read off
+// the card itself: bout 1 is the main event (bout_number is card order, top down),
+// bout 2 the co-main, then the segment or the division. Nothing is typed.
+const nextUpTag = b => !b ? '' : b.bout_number===1 ? 'MAIN EVENT' : b.bout_number===2 ? 'CO-MAIN EVENT'
+  : b.seg==='prelims' ? 'PRELIMS' : (b.wc ? String(b.wc).toUpperCase() : 'MAIN CARD')
+// "UBA 17" -> UBA / 17.  "UBA Vice City" -> UBA / VICE CITY.  No card loaded -> the league alone.
+const nextUpBadge = () => { const mark = tapeMark(), n = String(UBA.name||'').trim()
+  const rest = n.replace(new RegExp('^'+mark+'\\s*','i'),'').trim()
+  return [mark.toUpperCase(), (isSolo() ? rest : (MN.week ? 'WK '+MN.week : '')).toUpperCase()] }
+window.nextUp = async variant => {
+  const says = t => { const e=document.getElementById('nextUpSays'); if(e) e.textContent=t }
+  let an=document.getElementById('mnBoutA').value.trim(), bn=document.getElementById('mnBoutB').value.trim()
+  const armed = armedBout()
+  if((!an||!bn) && armed){ an=armed.a; bn=armed.b }
+  if(!an||!bn){ says('arm a bout first, or type both names'); return }
+  const COLS='display_name,nickname,slug,profile_photo_url'
+  const one=async n=>{
+    const {data:exact,error}=await sb.from('fighter_cards_roster').select(COLS).ilike('display_name',n).limit(2)
+    if(error) throw error
+    if(exact&&exact.length) return exact[0]
+    const {data:like}=await sb.from('fighter_cards_roster').select(COLS).ilike('display_name','%'+n+'%').limit(10)
+    return (like&&like.length) ? like.sort((a,b)=>a.display_name.length-b.display_name.length)[0] : null
+  }
+  let A,B
+  try{ [A,B]=await Promise.all([one(an),one(bn)]) }catch(e){ says('could not read the roster — nothing sent'); return }
+  // A fighter not on the roster still gets announced: the typed name, no nickname, the blank photo.
+  const F=(x,typed)=>({ name:(x?x.display_name:typed).toUpperCase(), nick:(x&&x.nickname)||'', photo:(x&&x.profile_photo_url)||null })
+  const nm = variant==='newmain'
+  send({type:'nextup', d:{ a:F(A,an), b:F(B,bn), left: nm?'YOUR NEW':'NEXT UP', right: nm?'MAIN EVENT':nextUpTag(armed),
+    badge:nextUpBadge(), rail:tapeMark().toUpperCase() }})
+  says('playing: '+F(A,an).name+' vs '+F(B,bn).name+((!A||!B)?' (one is not on the roster)':''))
+  clearTimeout(window._nextUpT); window._nextUpT=setTimeout(()=>says(''),15500)
+}
+window.nextUpOff = () => { send({type:'nextup', on:false}); clearTimeout(window._nextUpT)
+  const e=document.getElementById('nextUpSays'); if(e) e.textContent='' }
 
 // ONE button. Load-then-show was three presses for one intention, and the
 // order mattered invisibly: Show before Load revealed the PREVIOUS matchup, so

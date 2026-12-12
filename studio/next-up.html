@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NEXT UP</title>
+<!--
+  NEXT UP — the full-screen opening for the bout about to walk (look A, v5 locked 2026-12).
+
+  One OBS browser source, 1920x1080, ABOVE the scene it opens over: the two bands
+  are see-through, everything outside them is opaque. It plays once per press
+  (15.17s) and clears itself.
+
+  The deck sends, on the same channel as every other graphic:
+    { type:'nextup', d:{ a:{name,nick,photo}, b:{name,nick,photo},
+                         left:'NEXT UP', right:'CO-MAIN EVENT',
+                         badge:['UBA','17'], rail:'UBA', bg:[topUrl,bottomUrl] } }
+    { type:'nextup', on:false }          take it down now
+  `bg` is the opaque variant: an image behind each band instead of the scene.
+
+  URL:  ?demo=1     play a sample without the deck
+        ?t=4.2      freeze the sample at that second (for checking a frame)
+        ?mute=1     no sound
+
+  SOUND is two files in assets/audio/, and the page runs silent without them:
+    nextup-ui.mp3          the UI sound: 1.0s from 1.55s into the file, 0.18s fade
+    uba-fight-intro.mp3    the song, from 1.30s; its first hit lands on the 1.45 name flip
+
+  Every position below is a function of ONE clock (render(t)), so the picture can
+  be frozen at any second and the sound is scheduled off the same numbers.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{ --gold-a:#FFDE96; --gold-b:#C49038; --ground:#060709; --rail:#0C0C0E; --stripe:#0A0A0C; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+#fit{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#cam{position:absolute;inset:0;transform-origin:960px 540px;overflow:hidden;visibility:hidden}
+#cam.on{visibility:visible}
+.abs{position:absolute}
+.gold{background:linear-gradient(180deg,var(--gold-a),var(--gold-b))}
+.goldtxt{background:linear-gradient(180deg,var(--gold-a),var(--gold-b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bc{font-family:'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;white-space:nowrap}
+
+/* everything outside the bands: one opaque sheet with two holes, cut by clip-path in render() */
+#ground{inset:0;background:var(--ground)}
+
+/* the bands */
+.band{left:118px;width:1684px;height:464px;overflow:hidden}
+#bandT{top:34px} #bandB{top:582px}
+.bandbg{inset:0;background-size:cover;background-position:center;display:none}
+.wash{inset:0}
+#bandT .wash{background:linear-gradient(90deg,rgba(0,0,0,.275) 0%,rgba(0,0,0,.275) 30%,rgba(0,0,0,.745) 100%)}
+#bandB .wash{background:linear-gradient(270deg,rgba(0,0,0,.275) 0%,rgba(0,0,0,.275) 30%,rgba(0,0,0,.745) 100%)}
+.rim{inset:0;border:3px solid;border-image:linear-gradient(180deg,var(--gold-a),var(--gold-b)) 1}
+.edge{left:0;right:0;height:6px;background:#fff7e0;box-shadow:0 0 18px 6px rgba(255,222,150,.9)}
+.ph{height:520px;top:100px;filter:drop-shadow(18px 10px 16px rgba(0,0,0,.67));will-change:transform,filter}
+#phA{left:40px} #phB{right:40px}
+.ph img{height:100%;display:block}
+.name{top:150px;font-weight:900;font-size:250px;line-height:250px;color:#fff;text-shadow:4px 6px 8px rgba(0,0,0,.8);will-change:transform}
+.nick{top:92px;font-weight:600;font-size:54px;line-height:54px;letter-spacing:10px;overflow:hidden}
+
+/* the stripe and the middle piece */
+#stripe{left:92px;width:1736px;top:508px;height:64px;background:var(--stripe);transform-origin:50% 50%}
+.hair{left:92px;width:1736px;height:2px;transform-origin:50% 50%}
+#hairT{top:508px} #hairB{top:570px}
+#mid{inset:0;transform-origin:960px 540px;will-change:transform}
+.tag{top:508px;height:64px;line-height:64px;font-weight:700;font-size:50px;letter-spacing:16px}
+#tagL{right:1150px} #tagR{left:1150px;color:#ECECF0}
+#badge{left:835px;top:445px;width:250px;height:190px;background:linear-gradient(180deg,#222226,#0E0E10);
+  border:5px solid;border-image:linear-gradient(180deg,var(--gold-a),var(--gold-b)) 1;box-shadow:0 10px 26px rgba(0,0,0,.7);
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+#badge::after{content:"";position:absolute;inset:6px;border:1px solid var(--gold-b)}
+#bdTop{font-weight:900;font-size:74px;line-height:70px;letter-spacing:6px;color:#fff;padding-left:6px}
+#bdNum{font-weight:900;font-size:92px;line-height:84px}
+
+/* the rails */
+.railbox{top:0;width:92px;height:1080px;background:var(--rail)}
+#railL{left:0} #railR{left:1828px}
+.railbox i{position:absolute;top:0;width:4px;height:100%}
+#railL i{right:0} #railR i{left:0}
+.railbox span{position:absolute;left:46px;top:540px;font-weight:600;font-size:44px;letter-spacing:14px;white-space:pre}
+#railL span{transform:translate(-50%,-50%) rotate(-90deg)}
+#railR span{transform:translate(-50%,-50%) rotate(90deg)}
+</style>
+</head>
+<body>
+<div id="fit"><div id="cam">
+  <div id="ground" class="abs"></div>
+
+  <div id="bandT" class="abs band">
+    <div class="abs bandbg" id="bgT"></div><div class="abs wash"></div>
+    <div class="abs ph" id="phA"><img id="imgA" alt=""></div>
+    <div class="abs bc nick goldtxt" id="nickA"></div>
+    <div class="abs bc name" id="nameA"></div>
+    <div class="abs rim"></div><div class="abs edge" id="edgeT"></div>
+  </div>
+  <div id="bandB" class="abs band">
+    <div class="abs bandbg" id="bgB"></div><div class="abs wash"></div>
+    <div class="abs ph" id="phB"><img id="imgB" alt=""></div>
+    <div class="abs bc nick goldtxt" id="nickB"></div>
+    <div class="abs bc name" id="nameB"></div>
+    <div class="abs rim"></div><div class="abs edge" id="edgeB"></div>
+  </div>
+
+  <div id="stripe" class="abs"></div>
+  <div id="hairT" class="abs hair gold"></div><div id="hairB" class="abs hair gold"></div>
+  <div id="mid" class="abs">
+    <div class="abs bc tag goldtxt" id="tagL"></div>
+    <div class="abs bc tag" id="tagR"></div>
+    <div class="abs" id="badge"><div class="bc" id="bdTop"></div><div class="bc goldtxt" id="bdNum"></div></div>
+  </div>
+
+  <div id="railL" class="abs railbox"><i class="gold"></i><span class="bc goldtxt"></span></div>
+  <div id="railR" class="abs railbox"><i class="gold"></i><span class="bc goldtxt"></span></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+const QS = new URLSearchParams(location.search)
+const $ = id => document.getElementById(id)
+const BLANK = { a:'assets/avatar-blank-left.png', b:'assets/avatar-blank-right.png' }
+
+/* ── fit the 1920x1080 stage to whatever window it is in (OBS is exactly 1920x1080) ── */
+function fit(){ const k = Math.min(innerWidth/1920, innerHeight/1080); $('fit').style.transform = 'scale(' + k + ')' }
+addEventListener('resize', fit); fit()
+
+/* ── THE CLOCK: when each beat starts, in seconds. Read by the picture AND the sound. ── */
+const T = { rails:0, streak:0, ground:0.05, bands:0.35, bandLen:0.30, fighterA:0.85, fighterB:0.95,
+  nameA:1.45, mid:1.50, nameB:1.55, flip:0.18, nickAfter:0.15, nickLen:0.35,
+  out:13.99, shut:0.15, drop:14.10, fold:14.35, close:14.65, end:15.17,
+  ui:0, uiFrom:1.55, uiLen:1.0, uiFade:0.18, song:1.30, songFade:0.47 }
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+const seg = (t, t0, len) => clamp((t - t0) / len, 0, 1)                  // 0..1 across a beat
+const easeOut = p => 1 - Math.pow(1 - p, 3)
+const easeIn = p => p * p * p
+const backOut = (p, s) => 1 + (s + 1) * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2)
+const shake = (t, t0, amp, len) => { const p = (t - t0) / len; if(p < 0 || p > 1) return [0, 0]
+  const a = amp * (1 - p); return [Math.sin(t * 173) * a, Math.cos(t * 211) * a] }
+
+/* a piece that flips open on its beat and shut at the out: scaleY back-out, scaleX 1.08 → 1, a brief brighten */
+function flip(el, t, tIn, origin){
+  const pi = seg(t, tIn, T.flip), po = seg(t, T.out, T.shut)
+  let sy = 0, sx = 1.08, br = 1
+  if(t >= tIn){ sy = backOut(pi, 2.2); sx = 1.08 - 0.08 * pi; br = 1 + 1.1 * (1 - seg(t, tIn, 0.22)) }
+  if(po > 0){ sy = 1 - easeIn(po); sx = 1 + 0.08 * po }
+  el.style.transformOrigin = origin
+  el.style.transform = 'scale(' + sx.toFixed(4) + ',' + Math.max(0, sy).toFixed(4) + ')'
+  el.style.filter = br > 1.001 ? 'brightness(' + br.toFixed(3) + ')' : 'none'
+  el.style.visibility = sy <= 0.001 ? 'hidden' : 'visible'
+}
+
+/* a fighter bursts up from the band's bottom edge, and drops at the out */
+function fighter(el, t, tIn){
+  const pi = seg(t, tIn, 0.36), po = seg(t, T.drop, 0.26)
+  let y = 560                                                            // parked below the band
+  if(t >= tIn) y = 560 * (1 - backOut(pi, 1.6))
+  if(po > 0) y = 560 * easeIn(po)
+  const g = t - tIn, glitch = g >= 0 && g < 5 / 30                        // 5 frames of RGB split
+  const br = t >= tIn ? 1 + 1.3 * (1 - seg(t, tIn, 0.25)) : 1
+  const jx = glitch ? (Math.floor(g * 30) % 2 ? 7 : -7) : 0
+  el.style.transform = 'translate(' + jx + 'px,' + y.toFixed(1) + 'px)'
+  el.style.filter = (glitch ? 'drop-shadow(9px 0 0 rgba(255,0,70,.75)) drop-shadow(-9px 0 0 rgba(0,225,255,.75)) ' : '')
+    + (br > 1.001 ? 'brightness(' + br.toFixed(3) + ') ' : '') + 'drop-shadow(18px 10px 16px rgba(0,0,0,.67))'
+}
+
+/* the small line types on after its name */
+function typeOn(el, t, tName){ const p = seg(t, tName + T.nickAfter, T.nickLen), po = seg(t, T.out, T.shut)
+  const n = Math.round(el._full.length * p * (1 - po)); if(el._n !== n){ el._n = n; el.textContent = el._full.slice(0, n) } }
+
+function render(t){
+  const cam = $('cam')
+  if(t < 0 || t >= T.end){ cam.classList.remove('on'); return }
+  cam.classList.add('on')
+
+  // the push-in, and the two shakes (the fighters landing, the first name)
+  const push = 1 + 0.022 * clamp(t / T.out, 0, 1) * (1 - seg(t, T.out, 0.3))
+  const s1 = shake(t, T.fighterA, 4, 0.2), s2 = shake(t, T.nameA, 8, 0.22)
+  cam.style.transform = 'translate(' + (s1[0] + s2[0]).toFixed(1) + 'px,' + (s1[1] + s2[1]).toFixed(1) + 'px) scale(' + push.toFixed(5) + ')'
+
+  // the way in runs forward, the way out is the same beats backward
+  const closing = t >= T.out
+  const railP  = closing ? 1 - easeIn(seg(t, T.close, 0.30)) : easeOut(seg(t, T.rails, 0.20))
+  const hairP  = closing ? 1 - easeIn(seg(t, T.close + 0.05, 0.30)) : easeOut(seg(t, T.streak, 0.20))
+  const groundP= closing ? 1 - easeIn(seg(t, T.close, 0.28)) : easeOut(seg(t, T.ground, 0.30))
+  const bandP  = closing ? 1 - easeIn(seg(t, T.fold, T.bandLen)) : easeOut(seg(t, T.bands, T.bandLen))
+
+  $('railL').style.transform = 'translateX(' + (-92 * (1 - railP)).toFixed(1) + 'px)'
+  $('railR').style.transform = 'translateX(' + (92 * (1 - railP)).toFixed(1) + 'px)'
+
+  // the streak: the hairlines race out from the centre white-hot, then cool to gold
+  const hot = closing ? seg(t, T.close, 0.3) : 1 - seg(t, T.streak + 0.12, 0.38)
+  for(const id of ['hairT', 'hairB']){ const h = $(id)
+    h.style.transform = 'scaleX(' + hairP.toFixed(4) + ')'
+    h.style.filter = hot > 0.01 ? 'brightness(' + (1 + 1.6 * hot).toFixed(2) + ') saturate(' + (1 - 0.8 * hot).toFixed(2) + ')' : 'none'
+    h.style.boxShadow = hot > 0.01 ? '0 0 ' + (22 * hot).toFixed(0) + 'px ' + (5 * hot).toFixed(0) + 'px rgba(255,236,190,' + (0.9 * hot).toFixed(2) + ')' : 'none' }
+  $('stripe').style.transform = 'scaleX(' + hairP.toFixed(4) + ')'
+
+  // the opaque ground opens up and down from the stripe; the two holes are the bands
+  const gy0 = 540 - 540 * groundP, gy1 = 540 + 540 * groundP
+  const hT = 464 * bandP, hB = 464 * bandP                                // top band grows up from 498, bottom grows down from 582
+  $('ground').style.clipPath = 'path(evenodd,"M0 ' + gy0 + 'H1920V' + gy1 + 'H0Z'
+    + (hT > 0.5 ? 'M118 ' + (498 - hT) + 'H1802V498H118Z' : '') + (hB > 0.5 ? 'M118 582H1802V' + (582 + hB) + 'H118Z' : '') + '")'
+  $('bandT').style.clipPath = 'inset(' + (464 - hT).toFixed(1) + 'px 0 0 0)'
+  $('bandB').style.clipPath = 'inset(0 0 ' + (464 - hB).toFixed(1) + 'px 0)'
+  const edgeOn = bandP > 0.001 && bandP < 0.999 ? 1 : 0
+  $('edgeT').style.cssText = 'top:' + (464 - hT - 3).toFixed(1) + 'px;opacity:' + edgeOn
+  $('edgeB').style.cssText = 'top:' + (hB - 3).toFixed(1) + 'px;opacity:' + edgeOn
+
+  fighter($('phA'), t, T.fighterA); fighter($('phB'), t, T.fighterB)
+  flip($('nameA'), t, T.nameA, '100% 60%'); flip($('nameB'), t, T.nameB, '0% 60%')
+  flip($('mid'), t, T.mid, '960px 540px')
+  typeOn($('nickA'), t, T.nameA); typeOn($('nickB'), t, T.nameB)
+}
+
+/* ── CONTENT ── */
+function setPhoto(img, src, fallback){ img.onerror = () => { img.onerror = null; img.src = fallback }; img.src = src || fallback }
+// a long name is narrowed, never cut: the font steps down until it fits beside the fighter
+function fitName(el, max){ let fs = 250; el.style.fontSize = fs + 'px'; el.style.lineHeight = fs + 'px'
+  while(el.scrollWidth > max && fs > 90){ fs -= 6; el.style.fontSize = fs + 'px' }
+  el.style.lineHeight = '250px' }
+function load(d){
+  d = d || {}
+  const a = d.a || {}, b = d.b || {}
+  $('nameA').textContent = a.name || 'TBA'; $('nameB').textContent = b.name || 'TBA'
+  $('nickA')._full = (a.nick || '').toUpperCase(); $('nickB')._full = (b.nick || '').toUpperCase()
+  $('nickA')._n = $('nickB')._n = -1; $('nickA').textContent = $('nickB').textContent = ''
+  setPhoto($('imgA'), a.photo, BLANK.a); setPhoto($('imgB'), b.photo, BLANK.b)
+  $('tagL').textContent = d.left || 'NEXT UP'; $('tagR').textContent = d.right || ''
+  // a long tag is tightened, never cut: 678px from the badge side to the rail
+  { const tr = $('tagR'); let fs = 50, ls = 16; tr.style.fontSize = fs + 'px'; tr.style.letterSpacing = ls + 'px'
+    while(tr.scrollWidth > 650 && (ls > 4 || fs > 30)){ if(ls > 4) ls -= 2; else fs -= 2; tr.style.letterSpacing = ls + 'px'; tr.style.fontSize = fs + 'px' } }
+  const bd = d.badge || ['UBA', '']
+  $('bdTop').textContent = bd[0] || 'UBA'; $('bdNum').textContent = bd[1] || ''
+  $('bdNum').style.fontSize = String(bd[1] || '').length > 3 ? '44px' : '92px'      // a named night ("VICE CITY") instead of a number
+  $('bdNum').style.lineHeight = String(bd[1] || '').length > 3 ? '52px' : '84px'
+  const rail = (d.rail || 'UBA') + '  •  FIGHT NIGHT'
+  document.querySelectorAll('.railbox span').forEach(s => s.textContent = rail)
+  // the opaque variant: an image behind each band
+  const bg = d.bg || []
+  ;[['bgT', bg[0]], ['bgB', bg[1] || bg[0]]].forEach(([id, u]) => { const e = $(id)
+    e.style.display = u ? 'block' : 'none'; e.style.backgroundImage = u ? 'url("' + u + '")' : '' })
+  // top: name right-aligned 70px from the band's right edge. bottom: left-aligned 70px in.
+  // the small line's left edge sits on its name's left edge.
+  const nA = $('nameA'), nB = $('nameB')
+  nA.style.right = '70px'; nA.style.left = 'auto'; nB.style.left = '70px'
+  fitName(nA, 1150); fitName(nB, 1150)
+  $('nickA').style.left = (1684 - 70 - nA.offsetWidth) + 'px'; $('nickB').style.left = '70px'
+}
+
+/* ── SOUND: two files, scheduled off T. Missing files run silent. ── */
+const MUTE = QS.get('mute') === '1'
+let AC = null, bus = null; const BUF = {}
+function ac(){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume() } catch(e){ AC = null } return AC }
+function buf(name){ const c = ac(); if(!c) return Promise.resolve(null)
+  return BUF[name] || (BUF[name] = fetch('assets/audio/' + name).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => c.decodeAudioData(b)).catch(() => null)) }
+if(!MUTE){ buf('nextup-ui.mp3'); buf('uba-fight-intro.mp3') }             // warm, so the first press is on time
+function soundOff(){ if(bus && AC){ const b = bus; try { b.gain.setTargetAtTime(0, AC.currentTime, 0.03) } catch(e){} setTimeout(() => { try { b.disconnect() } catch(e){} }, 300) } bus = null }
+function soundOn(){
+  soundOff(); if(MUTE) return
+  const c = ac(); if(!c || c.state !== 'running') return
+  const out = bus = c.createGain(); out.connect(c.destination)
+  const t0 = c.currentTime + 0.02
+  buf('nextup-ui.mp3').then(b => { if(!b || bus !== out) return
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g); g.connect(out)
+    const at = t0 + T.ui; g.gain.setValueAtTime(1, at + T.uiLen - T.uiFade); g.gain.linearRampToValueAtTime(0, at + T.uiLen)
+    s.start(at, T.uiFrom, T.uiLen) })
+  buf('uba-fight-intro.mp3').then(b => { if(!b || bus !== out) return
+    const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g); g.connect(out)
+    const at = t0 + T.song; g.gain.setValueAtTime(1, t0 + T.end - T.songFade); g.gain.linearRampToValueAtTime(0, t0 + T.end)
+    s.start(at, 0, T.end - T.song); })
+}
+
+/* ── PLAY ── */
+let raf = 0, started = 0
+function stop(){ cancelAnimationFrame(raf); raf = 0; soundOff(); render(-1) }
+function play(d){
+  stop(); load(d)
+  const go = () => { started = performance.now(); soundOn()
+    const tick = () => { const t = (performance.now() - started) / 1000; render(t); if(t < T.end) raf = requestAnimationFrame(tick); else raf = 0 }
+    raf = requestAnimationFrame(tick) }
+  // the names are measured in Barlow Condensed, and a cold photo should not pop in mid-burst: wait for both, capped
+  const imgs = [$('imgA'), $('imgB')].map(i => i.complete ? null : new Promise(r => { i.addEventListener('load', r, { once:true }); i.addEventListener('error', r, { once:true }) }))
+  Promise.race([Promise.all([document.fonts ? document.fonts.ready : null, ...imgs]), new Promise(r => setTimeout(r, 1500))]).then(() => { load(d); go() })
+}
+
+/* ── the deck ── */
+try {
+  const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co', 'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
+  sb.channel('vga-overlay').on('broadcast', { event:'cmd' }, ({ payload:c }) => {
+    if(!c || c.type !== 'nextup') return
+    if(c.on === false) stop(); else play(c.d)
+  }).subscribe()
+} catch(e){ console.warn('[nextup] no channel', e) }
+
+/* ── demo and frame check ── */
+const DEMO = { a:{ name:'TYNADO', nick:'EF5', photo:'https://emzlivoykbhhjcugupit.supabase.co/storage/v1/object/public/fighter-photos/tynado-65ed-1790953923325.png' },
+  b:{ name:'JAYBOCKA', nick:'NO TIME', photo:'https://emzlivoykbhhjcugupit.supabase.co/storage/v1/object/public/fighter-photos/jaybocka-3632-1787077720558.png' },
+  left:'NEXT UP', right:'CO-MAIN EVENT', badge:['UBA', '17'], rail:'UBA' }
+window.__nextup = { play, stop, render, load, T, demo:() => play(DEMO) }
+if(QS.get('t') != null){ load(DEMO); const at = +QS.get('t') || 0
+  const show = () => { load(DEMO); render(at) }
+  ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(show); $('imgA').addEventListener('load', show); setTimeout(show, 1200) }
+else if(QS.get('demo') === '1') play(DEMO)
+})()
+</script>
+</body>
+</html>
