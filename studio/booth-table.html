@@ -108,6 +108,14 @@
 </head>
 <body>
 <div id="stage" class="still">
+  <!-- before the wall exists: set any later, a see-through source flashes the
+       purple wall and COMMENTARY on air while the scripts below load -->
+  <script>
+    { const q = new URLSearchParams(location.search), c = document.getElementById('stage').classList
+      if(q.has('bare')) c.add('bare')
+      if(q.has('names')) c.add('names')
+      if(q.get('bg')) c.add('photo') }
+  </script>
   <div id="wall"><div class="mark">COMMENTARY</div></div>
   <img id="photo" alt="">
   <div id="seats"></div>
@@ -134,8 +142,6 @@
   // ?seat=<key>: one commentator per source, in the middle of the frame
   const ONE = q.get('seat')
   if(ONE && BoothCore.SEATS.some(s => s.key === ONE)) TABLE.seats = TABLE.seats.filter(s => s.key === ONE).map(s => ({ ...s, x: 960 }))
-  if(q.has('bare')) $('stage').classList.add('bare')
-  if(q.has('names')) $('stage').classList.add('names')
   // Skins: four poses, mouth shut and open (p1.png … p4-open.png), the C16
   // format. A skin that is not on this list draws as a silhouette, never blank.
   // the shelf is booth-core.js's, shared with the booth page's picker
@@ -148,7 +154,7 @@
     $('stage').style.transform = `scale(${s})` }
   addEventListener('resize', fit); fit()
 
-  if(TABLE.bg){ $('photo').src = TABLE.bg; $('stage').classList.add('photo') }
+  if(TABLE.bg) $('photo').src = TABLE.bg
 
   // build the seats once; they are filled and emptied, never rebuilt
   const S = {}
