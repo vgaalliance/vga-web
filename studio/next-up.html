@@ -54,9 +54,11 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 #bandB .wash{background:linear-gradient(270deg,rgba(0,0,0,.275) 0%,rgba(0,0,0,.275) 30%,rgba(0,0,0,.745) 100%)}
 .rim{inset:0;border:3px solid;border-image:linear-gradient(180deg,var(--gold-a),var(--gold-b)) 1}
 .edge{left:0;right:0;height:6px;background:#fff7e0;box-shadow:0 0 18px 6px rgba(255,222,150,.9)}
-.ph{height:520px;top:100px;filter:drop-shadow(18px 10px 16px rgba(0,0,0,.67));will-change:transform,filter}
+/* the fighter: the photo trimmed to the figure, its TOP 62% (head, shoulders, gloves) scaled to 112% of the
+   band's height. Top = band bottom - height + 30% of the band, so the lower part is clipped by the band. */
+.ph{height:520px;top:83px;overflow:hidden;filter:drop-shadow(18px 10px 16px rgba(0,0,0,.67));will-change:transform,filter}
 #phA{left:40px} #phB{right:40px}
-.ph img{height:100%;display:block}
+.ph img{position:absolute;left:0;top:0;height:100%;display:block}
 .name{top:150px;font-weight:900;font-size:250px;line-height:250px;color:#fff;text-shadow:4px 6px 8px rgba(0,0,0,.8);will-change:transform}
 .nick{top:92px;font-weight:600;font-size:54px;line-height:54px;letter-spacing:10px;overflow:hidden}
 
@@ -216,7 +218,29 @@ function render(t){
 }
 
 /* ── CONTENT ── */
-function setPhoto(img, src, fallback){ img.onerror = () => { img.onerror = null; img.src = fallback }; img.src = src || fallback }
+// Trim to the figure and keep its top 62%. The figure's box is read off the photo's own alpha, on a small
+// canvas; a photo that cannot be read (no CORS, no alpha) is shown whole, which is how every photo looked before.
+const KEEP = 0.62, PH_H = 520
+function frame(img){
+  const box = img.parentNode, W = img.naturalWidth, H = img.naturalHeight; if(!W || !H) return
+  let bx = 0, by = 0, bw = W, bh = H
+  try { const k = 240 / H, cw = Math.max(1, Math.round(W * k)), ch = 240, c = document.createElement('canvas'); c.width = cw; c.height = ch
+    const g = c.getContext('2d', { willReadFrequently:true }); g.drawImage(img, 0, 0, cw, ch)
+    const d = g.getImageData(0, 0, cw, ch).data; let x0 = cw, y0 = ch, x1 = -1, y1 = -1
+    for(let y = 0; y < ch; y++) for(let x = 0; x < cw; x++) if(d[(y * cw + x) * 4 + 3] > 24){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y }
+    if(x1 > x0 && y1 > y0 && !(x0 === 0 && y0 === 0 && x1 === cw - 1 && y1 === ch - 1)){ bx = x0 / k; by = y0 / k; bw = (x1 - x0 + 1) / k; bh = (y1 - y0 + 1) / k }
+    else { box.style.width = Math.round(W * PH_H / H) + 'px'; img.style.cssText = 'height:100%'; return }      // no alpha to trim: whole photo
+  } catch(e){ box.style.width = Math.round(W * PH_H / H) + 'px'; img.style.cssText = 'height:100%'; return }
+  const s = PH_H / (bh * KEEP)
+  box.style.width = Math.round(bw * s) + 'px'
+  img.style.cssText = 'height:' + (H * s).toFixed(1) + 'px;left:' + (-bx * s).toFixed(1) + 'px;top:' + (-by * s).toFixed(1) + 'px'
+}
+function setPhoto(img, src, fallback){
+  img.onload = () => frame(img)
+  img.onerror = () => { img.onerror = null; img.removeAttribute('crossorigin'); img.src = fallback }
+  if(src && /^https?:/.test(src)) img.crossOrigin = 'anonymous'; else img.removeAttribute('crossorigin')
+  img.src = src || fallback
+}
 // a long name is narrowed, never cut: the font steps down until it fits beside the fighter
 function fitName(el, max){ let fs = 250; el.style.fontSize = fs + 'px'; el.style.lineHeight = fs + 'px'
   while(el.scrollWidth > max && fs > 90){ fs -= 6; el.style.fontSize = fs + 'px' }
@@ -302,7 +326,7 @@ const DEMO = { a:{ name:'TYNADO', nick:'EF5', photo:'https://emzlivoykbhhjcugupi
 window.__nextup = { play, stop, render, load, T, demo:() => play(DEMO) }
 if(QS.get('t') != null){ load(DEMO); const at = +QS.get('t') || 0
   const show = () => { load(DEMO); render(at) }
-  ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(show); $('imgA').addEventListener('load', show); setTimeout(show, 1200) }
+  ;(document.fonts ? document.fonts.ready : Promise.resolve()).then(show); setTimeout(() => render(at), 1500) }
 else if(QS.get('demo') === '1') play(DEMO)
 })()
 </script>
