@@ -369,6 +369,7 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
   .pcell.champ{background:#ffd24a; color:#2a1c00;} .pcell.champ i{color:#5a4300;}
   .pcell.p4p b, .pcell.p4p i{color:#ffd24a;}
   .pcell.gfl b{color:hsl(42,78%,70%);}
+  .pcell.gym b{font-size:20px; max-width:230px; overflow:hidden; text-overflow:ellipsis;}
   .pcell.odds{background:#0e0b13;}
   .rec-top{white-space:nowrap; line-height:1;}
   .rec-pro, .rec-gfl{display:none;}
@@ -3007,8 +3008,11 @@ editOverlay.addEventListener('click', (e) => {
     // The old GYM and P4P rows stay in the page, always blank, so hideEmptyRows drops them.
     set('p4pLeft',DASH); set('p4pRight',DASH); set('gymLeft',DASH); set('gymRight',DASH)
     window.__tapeExtra.Left.p4p = L.p4p||null; window.__tapeExtra.Right.p4p = R.p4p||null
+    // GYM is a box on the name strip (Castle, 2026-12-12, later the same day): the row no longer
+    // swaps, it is STANCE and nothing else. swapRowLoad stays; given one pair it never moves.
+    window.__tapeExtra.Left.gym = L.gym||null; window.__tapeExtra.Right.gym = R.gym||null
+    swapRowLoad({ STANCE:[L.stance||DASH, R.stance||DASH] })
     try{ plateDraw() }catch(e){}
-    swapRowLoad({ STANCE:[L.stance||DASH, R.stance||DASH], GYM:[L.gym||DASH, R.gym||DASH] })
     // A row where NEITHER fighter has the stat is noise: reach is missing for
     // 186 of 276 fighters and age for 143, so a typical bout rendered one real
     // number under three em-dashes and read as broken data rather than absent
@@ -3084,13 +3088,14 @@ function plateDraw(){
     let el=old.nextElementSibling; if(!el || !el.classList.contains('pstrip')){ el=document.createElement('div'); el.className='pstrip'; old.after(el) }
     const rank=txt('rank'+S), rec=txt('record'+S), gfl=txt('recGfl'+S).replace(/^GFL\s*/,''), odds=txt('odds'+S)
     const dv=txt('weight'+S), ab=(!blank(dv) && dv.length<=4) ? dv.toUpperCase()+' ' : ''
-    const p4p=((window.__tapeExtra||{})[S]||{}).p4p
+    const p4p=((window.__tapeExtra||{})[S]||{}).p4p, gym=((window.__tapeExtra||{})[S]||{}).gym
     const c=(cls,k,v)=>'<div class="pcell '+cls+'"><i>'+esc(k)+'</i><b>'+esc(v)+'</b></div>'
     let h=''
     if(rank==='C') h+=c('champ', ab+'CHAMP', 'C'); else if(!blank(rank)) h+=c('rank', ab+'RANK', rank)
     if(!blank(p4p)) h+=c('p4p','P4P',p4p)
     if(!blank(rec)) h+=c('','PRO',rec)
     if(!blank(gfl)) h+=c('gfl','GFL',gfl)
+    if(!blank(gym)) h+=c('gym','GYM',gym)
     if(!blank(odds)) h+=c('odds','ODDS',odds)
     if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h }
     el.style.display = h ? '' : 'none'
