@@ -9,7 +9,7 @@ window.CORNER=(()=>{
   const FONT="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,900;1,900&display=swap"
   const link=document.createElement('link'); link.rel='stylesheet'; link.href=FONT; document.head.append(link)
   const css=document.createElement('style'); css.textContent=`
-#cfile{position:fixed;left:0;top:310px;width:560px;z-index:6;pointer-events:none;display:none;gap:5px;transform:perspective(1300px) rotateY(9deg);transform-origin:left center}
+#cfile{position:fixed;left:0;top:360px;width:560px;z-index:6;pointer-events:none;display:none;gap:5px;transform:perspective(1300px) rotateY(9deg);transform-origin:left center}
 #cfile.on{display:grid}
 #cfile>*{position:relative;transform-origin:0 50%;padding:0 30px 0 44px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;font-family:'Barlow Condensed',sans-serif;
  border-top:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.14);background:linear-gradient(80deg,rgba(0,229,255,.16),rgba(155,48,255,.34) 45%,rgba(255,255,255,.12)),rgba(50,19,108,.92)}

@@ -1,10 +1,10 @@
 /* ── The CORNER FILE (the dossier between rounds): what each row says ──
    DOM-free and DB-free, tested in test-corner.js. Drawn by corner-file.js.
 
-   The same slim rows for every fighter, in the same order: name, flag + division
-   rank with P4P beside it, record, the last three fights as boxes (newest
-   first, N/A where we do not know one), KO wins, height, reach, stance, then one highlight line. A fact nobody
-   entered is left out rather than shown as a dash, so only the bottom moves.
+   THE SAME FIVE STATS FOR EVERY FIGHTER (Castle, 2026-12-12): name, flag + division
+   rank with P4P beside it, then record, the last three fights as boxes (newest
+   first), KO wins, height, stance, and one highlight line. What nobody entered reads N/A; a
+   row is never dropped. Reach is left out: half the fighters have none.
 
    · The boxes are the fights BEHIND THE RECORD ABOVE THEM: a pro's GFL fights
      are left out, or a 2-0 stands next to four boxes. A pro who has not fought
@@ -23,21 +23,20 @@
   const rec=(w,l,d)=>`${+w||0}-${+l||0}`+(+d>0?`-${+d}`:'')
   const cap=s=>s ? String(s).charAt(0).toUpperCase()+String(s).slice(1) : ''
   const feet=h=>+h>=36 && +h<=96 ? `${Math.floor(Math.round(+h)/12)}'${Math.round(+h)%12}"` : String(h||'').trim()
-  const inches=r=>+r>0 ? `${+r}"` : String(r||'').trim()
   const result=f=>/no contest|cancel/i.test(f.method||'') ? null : f.won===true ? 'W' : f.won===false ? 'L' : 'D'
 
   /* card    a fighter_cards row after RANKCORE.fix (rank, prev_rank, p4p, champ_divs …)
      fights  fighter_matches, newest first; opp_rank is the opponent's division place now
      o       { tonight, opp, event, title, titleDiv, gym } about the next fight and the gym */
-  const facts=c=>[['KO wins',+c.ko_wins>0?String(+c.ko_wins):''],['Height',feet(c.height)],['Reach',inches(c.reach)],['Stance',cap(c.stance)]].filter(x=>x[1]&&x[1]!=='0')
-  /* A control link still running an older file sends a card without the facts, and
-     its boxes oldest first. The overlay finishes the card from the rest of the same
-     message, so the two pages never have to be refreshed in step. */
+  // the same three for everybody, N/A when nobody entered it: the card never changes size
+  const facts=(c,ko)=>[['KO wins',ko],['Height',feet(c.height)||'N/A'],['Stance',cap(c.stance)||'N/A']]
+  /* The overlay works the facts out itself, from the rest of the same message, so a
+     control link still running an older file cannot change which rows show. One old
+     enough to send no facts also sent its boxes oldest first. */
   function complete(d){
-    const c=d.corner
-    if(c.facts) return c
-    const form=(c.form||[]).slice().reverse().slice(0,3); while(form.length<3) form.push('N/A')
-    return { ...c, form, facts:facts({ ko_wins:d.ko, height:d.height, reach:d.reach, stance:d.stance }) }
+    const c=d.corner, form=c.facts ? c.form : (c.form||[]).slice().reverse().slice(0,3)
+    while(form.length<3) form.push('N/A')
+    return { ...c, form, facts:facts(d, c.ko || (+d.ko>0 ? String(+d.ko) : 'N/A')) }
   }
   function corner(card, fights, o){
     o=o||{}
@@ -47,6 +46,10 @@
     const mine=(fights||[]).filter(f=>!f.off_record && result(f) && (f.bout_level==='amateur')===(am||gfl))
     let run=0; while(mine[run] && result(mine[run])==='W') run++
     const form=mine.slice(0,3).map(result), [W,L,D]=(gfl?[card.am_wins,card.am_losses,card.am_draws]:[card.wins,card.losses,card.draws]).map(x=>+x||0)
+    // KOs: a 0 is only said when every win is on file. Wins carried in from before UBA
+    // came without their KOs, so for those a 0 is not known to be true.
+    const won=mine.filter(f=>result(f)==='W'), kos=gfl ? won.filter(f=>/^T?KO$/i.test(f.method||'')).length : +card.ko_wins||0
+    const ko=kos>0 ? String(kos) : won.length>=W ? '0' : 'N/A'
     const only=W&&!L&&!D ? 'W' : L&&!W&&!D ? 'L' : null
     while(only && form.length<Math.min(3,W+L)) form.push(only)
     while(form.length<3) form.push('N/A')
@@ -71,7 +74,7 @@
       record: gfl ? rec(card.am_wins,card.am_losses,card.am_draws) : rec(card.wins,card.losses,card.draws),
       recordLabel: gfl ? 'GFL record' : 'Record',
       form, formLabel: gfl ? 'GFL fights' : 'Recent fights',
-      facts: facts(gfl ? {...card,ko_wins:0} : card),
+      ko, facts: facts(card, ko),
       highlight }
   }
   // a name of several words goes on two lines, split where the halves are closest in length
