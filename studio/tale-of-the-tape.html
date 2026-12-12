@@ -2380,8 +2380,12 @@ editOverlay.addEventListener('click', (e) => {
   }
   let actx = null, bus = null;
   try { const AC = window.AudioContext || window.webkitAudioContext; if(AC){ actx = new AC(); actx.resume().catch(()=>{}) } } catch {}
+  // OFF since 2026-12-12: the synth score read as generated. Real recordings replace it;
+  // until then the intro runs silent. Flip SOUND to bring the score back.
+  const SOUND = false;
   function soundOn(){
     soundOff();
+    if(!SOUND) return;
     if(!actx) return;
     actx.resume().catch(()=>{});
     if(actx.state !== 'running') return;
