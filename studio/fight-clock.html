@@ -937,7 +937,7 @@ body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rg
     const dir = side==='left' ? '270deg' : '90deg'   // solid nearest the clock
     slit.style.background=
       `linear-gradient(${dir}, ${hex} 0%, ${hex} 22%, ${hex}cc 46%, ${hex}66 72%, ${hex}1a 100%)`
-    writeSlit(side, colorName(hex), 'TRUNKS')
+    writeSlit(side, colorName(hex), wearWord())
     label.style.color = darkText(hex) ? 'var(--c-panel-solid)' : '#fff'
     label.style.textShadow = darkText(hex) ? '0 1px 3px rgba(255,255,255,.35)' : '0 1px 5px rgba(0,0,0,.75)'
     const eb=document.querySelector(`.fighter-slot.${side} .f-label`)
@@ -1039,10 +1039,12 @@ body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rg
     open1(L,R,hold,m)
   }
 
+  // What the colour is ON (Castle, 2026-12-12): a Fight Night corner is told apart by its GLOVES, a GFL corner by its SHORTS.
+  function wearWord(){ return document.body.dataset.league === 'uba' ? 'GLOVES' : 'SHORTS' }
   function corners(l,r){
     setCorners(l,r)
-    reveal({eyebrow:colorName(l||'#e8312a'), value:'TRUNKS'},
-           {eyebrow:colorName(r||'#2e6fe8'), value:'TRUNKS'})
+    reveal({eyebrow:colorName(l||'#e8312a'), value:wearWord()},
+           {eyebrow:colorName(r||'#2e6fe8'), value:wearWord()})
   }
 
   // Odds ride the same reveal. American odds carry their own meaning: negative
