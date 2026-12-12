@@ -221,6 +221,12 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
         <span class="stat-label">STANCE</span>
         <span class="stat-val right" id="stanceRight">Southpaw</span>
       </div>
+      <!-- Pound for pound: its own row, only when at least one of them is on the list -->
+      <div class="stat-row" style="display:flex; align-items:center; justify-content:space-between; padding:15px 8px; border-top:1px solid hsla(276,25%,70%,0.13); border-bottom:1px solid hsla(276,25%,70%,0.13); opacity:0;">
+        <span class="stat-val left" id="p4pLeft">—</span>
+        <span class="stat-label">P4P</span>
+        <span class="stat-val right" id="p4pRight">—</span>
+      </div>
       <!-- No TEAM row (Castle, 2026-11-09): the UBAe teams were last season's.
            GYM is the gym they train at (the Discord gyms), not fighters.gym free
            text. Gym names run to 32 characters: a long one shrinks to 18px like
@@ -2257,7 +2263,7 @@ editOverlay.addEventListener('click', (e) => {
       const country = flagOn ? txt('flagText'+S) : '';
       return { name: txt('name'+S), country, rec, rank, kos: x.kos, geo: place(x),
         where: (x.country === 'United States' && US_NAME[x.region]) || x.country || '',
-        kicker: [blank(rank) ? '' : rank, country].filter(Boolean).join('  \u00b7  '),
+        kicker: [blank(rank) ? '' : rank === 'C' ? 'Champion' : rank, country].filter(Boolean).join('  \u00b7  '),
         line: [blank(rec)?'':rec, blank(rank)?'':rank].filter(Boolean).join('  ·  ') };
     };
     const L = side('Left'), R = side('Right');
@@ -2976,6 +2982,7 @@ editOverlay.addEventListener('click', (e) => {
     // matchup left standing is worse than an obvious blank, and hideEmptyRows
     // only collapses a row when BOTH sides are the dash.
     set('stanceLeft',L.stance||DASH); set('stanceRight',R.stance||DASH)
+    set('p4pLeft',L.p4p||DASH);       set('p4pRight',R.p4p||DASH)
     set('gymLeft',L.gym||DASH);       set('gymRight',R.gym||DASH)
     // A row where NEITHER fighter has the stat is noise: reach is missing for
     // 186 of 276 fighters and age for 143, so a typical bout rendered one real
@@ -3047,7 +3054,7 @@ function hideEmptyRows(){
   const blank=v=>{ const t=(v||'').trim(); return t===''||t==='\u2014'||t==='-'||t==='TBA' }
   for(const [l,r] of [['ageLeft','ageRight'],['heightLeft','heightRight'],
                       ['weightLeft','weightRight'],['reachLeft','reachRight'],
-                      ['stanceLeft','stanceRight'],['gymLeft','gymRight']]){
+                      ['stanceLeft','stanceRight'],['gymLeft','gymRight'],['p4pLeft','p4pRight']]){
     const el=document.getElementById(l); if(!el) continue
     const row=el.closest('.stat-row'); if(!row) continue
     const empty = blank(el.textContent) && blank(document.getElementById(r)?.textContent)

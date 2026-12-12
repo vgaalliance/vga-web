@@ -1032,6 +1032,7 @@
 <script src="flag-codes.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -1551,10 +1552,14 @@ function drawDossier(d){
   // is deliberately never shown -- some fighters are minors. The drop number
   // is the order they are shed when the bar runs out of room (drop0 first).
   const inch = v => { const n = +v; return n > 0 ? `${Math.floor(n/12)}'${n%12}"` : null }
-  out.push(seg((+d.rank > 0) ? ('#' + (+d.rank)) : null, 'Ranked', 'drop7'))
-  out.push(seg(d.record || null,                          'Record', 'drop6'))
+  // The number is the DIVISION place and the label says which division, so the
+  // Division box steps aside. Pound for pound is its own box, always labelled.
+  const ranked = +d.rank > 0
+  out.push(seg(ranked ? ('#' + (+d.rank)) : null, String(d.weight || 'Ranked').replace(/light heavyweight/i, 'Light heavy'), 'drop8'))
+  out.push(seg((+d.p4p > 0) ? ('#' + (+d.p4p)) : null, 'P4P', 'drop6'))
+  out.push(seg(d.record || null,                          'Record', 'drop7'))
   out.push(seg((+d.ko > 0) ? d.ko : null,                 'KO wins','drop5'))
-  out.push(seg(d.weight || null,                          'Division','drop4'))
+  out.push(seg((ranked || d.champion) ? null : (d.weight || null), 'Division','drop4'))
   out.push(seg(inch(d.height),                            'Height', 'drop3'))
   out.push(seg(d.stance ? String(d.stance).toUpperCase() : null, 'Stance', 'drop2'))
   out.push(seg((+d.reach > 0) ? (+d.reach) + '"' : null,  'Reach',  'drop1'))
@@ -1570,10 +1575,11 @@ function drawDossier(d){
   // entirely — which made the bar visibly shorter for exactly the fighters who
   // already had the least on screen.
   const fact = d.fact || DOSS_FACTS.get(norm2(d.name)) || null
-  const bouts = (+d.wins || 0) + (+d.losses || 0) + (+d.draws || 0)
   let hi = null
   if(d.champion)      hi = `<b>${esc(String(d.weight||'').toUpperCase())} CHAMPION</b>`
   else if(fact)       hi = esc(fact)
+  // before the next fight: someone's first pro fight IS the story, and a 0-0-0 alone reads as missing data
+  else if(d.tonight && /^0\s*-\s*0\s*-\s*0$/.test(String(d.record))) hi = `Pro debut <b>${esc(d.next)}</b>`
   else if(d.next)     hi = d.tonight ? `Tonight <b>${esc(d.next)}</b>` : `Next: <b>${esc(d.next)}</b>`
   else if(d.nickname && stacked) hi = `Known as <b>"${esc(d.nickname)}"</b>`
   else if(d.team)     hi = `Fights out of <b>${esc(d.team)}</b>`
@@ -1615,11 +1621,13 @@ function drawDossier(d){
 const BAR_CAP = 1440
 function fitBar(){
   // THE RULES, in order, until the whole bar fits inside BAR_CAP:
-  //   1. drop stats, weakest first (country, division, KO wins, record, rank)
+  //   1. drop the small stats, weakest first (country ... KO wins)
   //   2. shrink the NAME, a step at a time, never under 30px (26 stacked)
-  //   3. drop the flag
-  //   4. narrow the white panel to 250px
-  //   5. drop the white panel
+  //   3. narrow the white panel to 250px
+  //   4. drop P4P, then the record, then the rank
+  //   5. drop the flag, then the white panel
+  // Rank and record outlast a big name since 2026-12-12: on a long name the bar
+  // was losing the rank, which is the thing it is there to say.
   // The mark, the name and the promo tail are never dropped, so the bar can
   // never end with discord.gg/uba cut off by its own edge -- which is what
   // the old pass did once it ran out of stats to drop: a long one-word name
@@ -1634,20 +1642,22 @@ function fitBar(){
   fitPanel()   // the panel's width is settled first: it hugs its words
   // a dropped stat leaves a placeholder in its place, so it can come back
   const shed = []
-  for(const cls of ['drop0','drop1','drop2','drop3','drop4','drop5','drop6','drop7']){
+  const shedOf = list => { for(const cls of list){
     if(fits()) break
     const v = el.querySelector('.' + cls); if(!v) continue
     const ph = document.createComment(cls); v.replaceWith(ph); shed.push({ v, ph })
-  }
+  } }
+  shedOf(['drop0','drop1','drop2','drop3','drop4','drop5'])
   const nm = el.querySelector('.nm')
   if(nm && !fits()){
     const floor = nm.classList.contains('two') ? 26 : 30
     let px = parseFloat(getComputedStyle(nm).fontSize) || 46
     while(!fits() && px > floor){ px -= 2; nm.style.fontSize = px + 'px' }
   }
-  if(!fits()){ const f = el.querySelector('.flag'); if(f) f.remove() }
   const hi = el.querySelector('.hi')
   if(hi && !fits() && hi.offsetWidth > 250){ hi.dataset.max = '250'; fitPanel() }
+  shedOf(['drop6','drop7','drop8'])
+  if(!fits()){ const f = el.querySelector('.flag'); if(f) f.remove() }
   if(hi && !fits()) hi.remove()
   // GIVE BACK WHAT FITS. Shedding in strict order can throw out a wide stat
   // (LIGHT HEAVYWEIGHT) and leave room a narrow one (6'0") was dropped for.
@@ -1772,7 +1782,7 @@ const K_BUILD = [
     if(ctx.titleName) return K_CARD('gold','On the line', ctx.titleName, '')
     const ch = a.is_champion ? a : (b.is_champion ? b : null)
     if(!ch) return null
-    return K_CARD('gold','Champion', ch.display_name, `${kDiv(ch.weight_class)} titleholder`)
+    return K_CARD('gold','Champion', ch.display_name, `${ch.champ_divs.map(kDiv).join(' & ')} titleholder`)
   },
   function streak(a,b,ctx){
     const best=[a,b].map(f=>{
@@ -1884,11 +1894,12 @@ async function kLoad(nameA,nameB){
   // must never be mistaken for "no fighters" — that would leave the corner dark
   // for the rest of the fight with nothing in the log.
   const { data:cards, error } = await sb.from('fighter_cards')
-    .select('id,slug,display_name,weight_class,rank,is_champion,team,headline_wins,headline_losses,headline_draws')
+    .select('id,slug,level,display_name,weight_class,team,headline_wins,headline_losses,headline_draws')
   if(error||!cards){ console.warn('[keys] fighter lookup failed —',error); K_key=''; return }
   const find=n=>cards.find(c=>kNorm(c.display_name)===kNorm(n))||cards.find(c=>kNorm(c.slug)===kNorm(n))
   const a=find(nameA), b=find(nameB)
   if(!a||!b){ console.warn('[keys] no match for',nameA,'/',nameB); K_key=''; return }
+  await RANKCORE.fixAll(sb, [a,b])   // the Champion card: division belts only, never the BMF flag
 
   const [{data:ma},{data:mb},{data:pools},{data:st},notesR] = await Promise.all([
     // .eq('off_record',false): an Underground off-record fight is never a stat

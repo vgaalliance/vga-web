@@ -402,6 +402,7 @@
 <div id="crt"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 (function(){
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
@@ -583,7 +584,7 @@ async function buildRundown(names){
   return names.filter(has).map(n => {
     const f = cardOf(n) || {}
     return { name:n, nickname:f.nickname, photo:f.profile_photo_url, champ:!!f.is_champion,
-      rank:f.rank, ko:f.headline_ko_wins, team:f.team, wc:f.weight_class,
+      rank:f.rank, ko:f.headline_ko_wins, team:f.team, wc:f.rank_weight_class || f.weight_class,
       height:f.height, reach:f.reach, stance:f.stance, record:recOf(f) }
   })
 }
@@ -677,14 +678,14 @@ function drawMiniTape(){
 }
 async function loadCards(){
   const { data, error } = await sb.from('fighter_cards')
-    .select('display_name,nickname,weight_class,rank,is_champion,team,'
+    .select('slug,level,display_name,nickname,weight_class,team,'
           + 'profile_photo_url,headline_wins,headline_losses,headline_draws,headline_ko_wins,'
           + 'height,reach,stance')
   // supabase-js resolves {data:null,error} rather than throwing, so a failed
   // read must leave CARDS null and the tape OFF -- an empty tape under two
   // faces reads as "we have nothing on these men", which is a claim.
   if(error){ console.warn('[vertical] fighter_cards read failed —', error); return }
-  CARDS = data || []
+  CARDS = await RANKCORE.fixAll(sb, data || [])   // division rank + real belts
   drawMiniTape()
 }
 

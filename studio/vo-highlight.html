@@ -196,6 +196,7 @@
 <audio id="vo" preload="auto"></audio>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 (function(){
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
@@ -404,9 +405,10 @@ function paint(f, over){
   // an absent one is dropped, never dashed — the studio's rule everywhere: a
   // thin profile makes a shorter panel, not a panel with holes in it.
   const rows = []
-  if(f && f.is_champion) rows.push(['STATUS', division(f.weight_class) + ' CHAMPION', true])
-  else if(f && +f.rank > 0) rows.push(['RANKED', '#' + f.rank + ' ' + division(f.weight_class), false])
+  if(f && f.is_champion) rows.push(['STATUS', (f.champ_divs || []).map(division).join(' & ') + ' CHAMPION', true])
+  else if(f && +f.rank > 0) rows.push(['RANKED', '#' + f.rank + ' ' + division(f.rank_weight_class), false])
   else if(f && has(f.weight_class)) rows.push(['DIVISION', division(f.weight_class), false])
+  if(f && +f.p4p > 0) rows.push(['POUND FOR POUND', '#' + f.p4p, false])
   if(f && +f.headline_ko_wins > 0) rows.push(['KNOCKOUTS', String(f.headline_ko_wins), false])
   if(f && has(f.team)) rows.push(['TEAM', String(f.team), false])
   if(f && has(f.country)) rows.push(['FIGHTING OUT OF', String(f.country), false])
@@ -443,11 +445,12 @@ async function load(who){
     // lookup has to be told apart from a fighter who is not there — otherwise
     // a database blip puts a blank plate on air and logs nothing.
     const { data, error } = await sb.from('fighter_cards')
-      .select('slug,display_name,nickname,weight_class,rank,is_champion,country,team,'
+      .select('slug,display_name,nickname,weight_class,level,country,team,'
             + 'profile_photo_url,headline_wins,headline_losses,headline_draws,headline_ko_wins,height,reach,stance')
     if(error || !data) console.warn('[vo] lookup failed —', error)
     else f = data.find(c => norm(c.slug) === norm(who)) ||
              data.find(c => norm(c.display_name) === norm(who)) || null
+    if(f) await RANKCORE.fixAll(sb, [f])   // division rank + real belts
     if(!f) console.warn('[vo] no fighter matched', who)
   }
   return f

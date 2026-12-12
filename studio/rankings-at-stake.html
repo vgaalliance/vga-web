@@ -156,6 +156,7 @@
 <div id="crt"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 (function(){
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
@@ -211,14 +212,17 @@ async function load(eventName){
   const level = norm(bouts0[0].bout_level) === 'amateur' ? 'amateur' : 'pro'
 
   const [{ data: cards }, { data: rk }] = await Promise.all([
-    sb.from('fighter_cards').select('display_name,slug,weight_class,is_champion,level'),
+    sb.from('fighter_cards').select('display_name,slug,weight_class,level'),
     sb.from('rankings_public').select('rank,fighter_name,fighter_slug,weight_class,level')
       .eq('scope','weight_class').eq('level', level).order('rank'),
   ])
   if(!cards || !rk) return fail('COULD NOT LOAD THE RANKINGS')
 
+  // belts from the belt table: the BMF holder carries is_champion too, and was
+  // being seated as that division's champion (rank-core.js)
+  await RANKCORE.fixAll(sb, cards)
   const cardOf = new Map((cards || []).map(c => [norm(c.display_name), c]))
-  const divOf  = n => { const c = cardOf.get(norm(n)); return c ? wcKey(c.weight_class) : null }
+  const divOf  = n => { const c = cardOf.get(norm(n)); return c ? wcKey(c.rank_weight_class || c.weight_class) : null }   // where they are RANKED, not where their profile says
 
   // ── bouts, sorted by stake ──────────────────────────────────────
   // best() is the lowest rank in the bout, and a champion is rank 0, so a
@@ -247,10 +251,10 @@ async function load(eventName){
     const ranked = (rk || []).filter(r => wcKey(r.weight_class) === k)
       .sort((a, b) => a.rank - b.rank)
       .map(r => ({ rank: +r.rank, name: r.fighter_name, champ: false }))
-    // The champion is fetched from the is_champion FLAG, not from rank 1: a
+    // The champion is fetched from the BELT TABLE (rank-core.js), not from rank 1: a
     // champion has no row in `rankings` at all, so reading the ladder alone
     // drops them below the #15 contender they are fighting.
-    const champ = (cards || []).find(c => wcKey(c.weight_class) === k && c.is_champion && norm(c.level) === level)
+    const champ = (cards || []).find(c => (c.champ_divs || []).some(w => wcKey(w) === k) && norm(c.level) === level)
     const rows = champ
       ? [{ rank: 0, champ: true, name: champ.display_name },
          ...ranked.filter(r => norm(r.name) !== norm(champ.display_name))]

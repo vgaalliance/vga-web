@@ -897,6 +897,7 @@
      the deck's own script so the picker and the tape push read one list. -->
 <script src="sponsors.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -1006,12 +1007,12 @@ let FC_NUDGE = fcGet('vga.fancam.nudge') || {}
 async function fcRoster(force){
   if(FC_ROSTER && !force) return
   const { data, error } = await sb.from('fighter_cards')
-    .select('slug,display_name,weight_class,rank,is_champion,team,profile_photo_url,profile_photo_thumb_url')
+    .select('slug,display_name,weight_class,level,team,profile_photo_url,profile_photo_thumb_url')
     .order('display_name')
   // supabase-js resolves {data:null,error} rather than throwing, so a failed
   // read must never be drawn as an empty roster.
   if(error || !data){ FC_ROSTER_ERR = (error && error.message) || 'no data'; return }
-  FC_ROSTER_ERR = null; FC_ROSTER = data
+  FC_ROSTER_ERR = null; FC_ROSTER = await RANKCORE.fixAll(sb, data)   // division rank + real belts
 }
 const fcBy = slug => (FC_ROSTER || []).find(f => f.slug === slug) || null
 const fcTonight = () => new Set(((window.UBA && UBA.bouts) || []).flatMap(b => [fcNorm(b.a), fcNorm(b.b)]))
@@ -1312,16 +1313,18 @@ window.searchFighter=async()=>{
     .select(DOSS_COLS).ilike('display_name','%'+q+'%').limit(6)
   const box=document.getElementById('fresults')
   if(!data||!data.length){ box.textContent='NO RECORD FOUND'; return }
+  await RANKCORE.fixAll(sb, data)
   box.innerHTML=''
   data.forEach(f=>{
     const b=document.createElement('button')
-    b.innerHTML=`${f.display_name}<small>${f.wins}-${f.losses}-${f.draws}${f.rank?' · #'+f.rank:''}</small>`
+    b.innerHTML=`${f.display_name}<small>${f.wins}-${f.losses}-${f.draws}${f.is_champion?' · champion':f.rank?' · #'+f.rank:''}</small>`
     b.onclick=()=>dossierSend(f)
     box.appendChild(b)
   })
 }
-const DOSS_COLS='id,display_name,nickname,wins:headline_wins,losses:headline_losses,draws:headline_draws,ko_wins:headline_ko_wins,rank,rank_weight_class,weight_class,country,is_champion,height,reach,stance'
+const DOSS_COLS='id,slug,level,display_name,nickname,wins:headline_wins,losses:headline_losses,draws:headline_draws,ko_wins:headline_ko_wins,weight_class,country,height,reach,stance'
 async function dossierSend(f){
+  await RANKCORE.fixAll(sb, [f])   // division rank, pound for pound, real belts: rank-core.js
   let next=null
   const { data:nm } = await sb.from('fighter_matches')
     .select('opponent_name,event_name').eq('fighter_id',f.id).eq('status','scheduled')
@@ -1333,7 +1336,7 @@ async function dossierSend(f){
   send({type:'fighter',d:{
     name:f.display_name, nickname:f.nickname,
     record:`${f.wins}-${f.losses}-${f.draws}`, ko:f.ko_wins,
-    rank:f.rank, weight:cap(f.rank_weight_class||f.weight_class),
+    rank:f.rank, p4p:f.p4p, weight:cap((f.champ_divs||[]).join(' & ')||f.rank_weight_class||f.weight_class),
     country:f.country, champion:f.is_champion, next, tonight,
     height:f.height, reach:f.reach, stance:f.stance,
     event: window.UBA && UBA.name ? UBA.name.toUpperCase() : undefined }})   // the bar's league box says tonight's show
@@ -1891,7 +1894,7 @@ window.mnTape=async()=>{
       document.getElementById('mnBoutB').value=bn }
   }
   if(!an||!bn){ warn('⚠ tale of the tape: arm a bout first, or type both names'); return false }
-  const COLS='display_name,slug,profile_photo_url,wins:headline_wins,losses:headline_losses,draws:headline_draws,rank,height,reach,age,country,weight_class,stance,team,region,kos:headline_ko_wins,level,am_wins,am_losses,am_draws'
+  const COLS='display_name,slug,profile_photo_url,wins:headline_wins,losses:headline_losses,draws:headline_draws,height,reach,age,country,weight_class,stance,team,region,kos:headline_ko_wins,level,am_wins,am_losses,am_draws'
   const one=async n=>{
     // Exact first -- ilike with no wildcards is a case-insensitive equality.
     const {data:exact}=await sb.from('fighter_cards_roster').select(COLS).ilike('display_name',n).limit(2)
@@ -1903,6 +1906,7 @@ window.mnTape=async()=>{
     return like.sort((a,b)=>a.display_name.length-b.display_name.length)[0]
   }
   const [A,B]=await Promise.all([one(an),one(bn)])
+  await RANKCORE.fixAll(sb, [A,B].filter(Boolean))   // division rank, pound for pound, real belts
   // The gym each corner trains at (the gyms in Discord), read beside the roster
   // because fighter_cards_roster does not carry it. A failed read just leaves
   // the GYM row off; it never stops the tape.
@@ -1927,7 +1931,8 @@ window.mnTape=async()=>{
   const gflOf=x=> x.level==='pro' && (+x.am_wins||0)+(+x.am_losses||0)+(+x.am_draws||0)>0
     ? `${+x.am_wins||0}-${+x.am_losses||0}-${+x.am_draws||0}` : null
   const F=x=>({ name:x.display_name, record:`${x.wins}-${x.losses}-${x.draws}`, gfl:gflOf(x),
-    rank:x.rank?('#'+x.rank):DASH, age:x.age??DASH,
+    // C is how the ladder screens already mark a champion
+    rank:x.is_champion?'C':x.rank?('#'+x.rank):DASH, p4p:x.p4p?('#'+x.p4p):null, age:x.age??DASH,
     height:inchesToFt(x.height)??DASH, reach:inches(x.reach)??DASH,
     // The WEIGHT row carries the DIVISION. No numeric weight exists in the data
     // and never will, so the row was a permanent em-dash on every bout -- and a
@@ -1988,7 +1993,7 @@ window.mnTape=async()=>{
 // the card itself: bout 1 is the main event (bout_number is card order, top down),
 // bout 2 the co-main, then the segment or the division. Nothing is typed.
 const nextUpTag = b => !b ? '' : b.bout_number===1 ? 'MAIN EVENT' : b.bout_number===2 ? 'CO-MAIN EVENT'
-  : b.seg==='prelims' ? 'PRELIMS' : (b.wc ? String(b.wc).toUpperCase() : 'MAIN CARD')
+  : b.seg==='prelim' ? 'PRELIMS' : (b.wc ? String(b.wc).toUpperCase() : 'MAIN CARD')
 // "UBA 17" -> UBA / 17.  "UBA Vice City" -> UBA / VICE CITY.  No card loaded -> the league alone.
 const nextUpBadge = () => { const mark = tapeMark(), n = String(UBA.name||'').trim()
   const rest = n.replace(new RegExp('^'+mark+'\\s*','i'),'').trim()
@@ -2265,9 +2270,10 @@ async function fireRanking(weight,label){
   // (vacant today) start returning holders the day one is won, and a filter
   // picks that up on its own where a skip would silently keep omitting them.
   const [{ data }, { data:ch }] = await Promise.all([q,
-    sb.from('fighter_cards').select('display_name,weight_class')
-      .eq('is_champion',true).eq('level',level)])
-  const champ = weight==='p4p' ? null : (ch||[]).find(c=>c.weight_class===weight)
+    // the belt table, never is_champion: the BMF holder has that flag too
+    sb.from('titles_public').select('display_name:holder_name,weight_class')
+      .eq('kind','weight_class').eq('is_interim',false).eq('level',level)])
+  const champ = weight==='p4p' ? null : (ch||[]).find(c=>c.weight_class===weight && c.display_name)
   const rows=(data||[])
     .filter(r=>!champ || r.fighter_name!==champ.display_name)   // never twice
     .map(r=>[`${r.rank}. ${r.fighter_name}`,''])

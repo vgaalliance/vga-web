@@ -170,6 +170,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="rank-core.js"></script>
 <script>
 (function(){
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
@@ -411,13 +412,13 @@ let _cardsP = null
 function cards(){
   if(_cardsP) return _cardsP
   _cardsP = sb.from('fighter_cards')
-    .select('slug,display_name,nickname,weight_class,rank,is_champion,country,team,'+
+    .select('slug,display_name,nickname,weight_class,level,country,team,'+
             'profile_photo_url,headline_wins,headline_losses,headline_draws')
-    .then(({ data, error }) => {
+    .then(async ({ data, error }) => {
       // supabase-js resolves {data:null, error} instead of throwing, so a
       // failed lookup must be told apart from a fighter who is not there.
       if(error || !data){ console.warn('[fancam] lookup failed —', error); _cardsP = null; return [] }
-      return data
+      return RANKCORE.fixAll(sb, data)   // division rank + real belts
     })
   return _cardsP
 }
@@ -496,8 +497,8 @@ async function show(who, over){
   let sub = over.sub || Q.get('sub') || ''
   if(!sub && f){
     const bits = []
-    if(f.is_champion) bits.push(`<b>${esc(division(f.weight_class))} CHAMPION</b>`)
-    else if(+f.rank > 0) bits.push(`#${+f.rank} ${esc(division(f.weight_class))}`)
+    if(f.is_champion) bits.push(`<b>${esc(f.champ_divs.map(division).join(' & '))} CHAMPION</b>`)
+    else if(+f.rank > 0) bits.push(`#${+f.rank} ${esc(division(f.rank_weight_class))}`)
     else if(has(f.weight_class)) bits.push(esc(division(f.weight_class)))
     const w = +f.headline_wins, l = +f.headline_losses, d = +f.headline_draws
     if(w >= 0 && l >= 0 && (w + l + (d||0)) > 0) bits.push(`${w}—${l}${d ? '—' + d : ''}`)
