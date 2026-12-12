@@ -289,7 +289,7 @@ function soundOn(){
   const t0 = c.currentTime + 0.02
   buf('nextup-ui.mp3').then(b => { if(!b || bus !== out) return
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g); g.connect(out)
-    const at = t0 + T.ui; g.gain.setValueAtTime(1, at + T.uiLen - T.uiFade); g.gain.linearRampToValueAtTime(0, at + T.uiLen)
+    const at = t0 + T.ui; g.gain.value = 0.9; g.gain.setValueAtTime(0.9, at + T.uiLen - T.uiFade); g.gain.linearRampToValueAtTime(0, at + T.uiLen)
     s.start(at, T.uiFrom, T.uiLen) })
   buf('uba-fight-intro.mp3').then(b => { if(!b || bus !== out) return
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.connect(g); g.connect(out)
