@@ -81,20 +81,16 @@
      second and 24px: the eye follows the movement instead of the names. Longer,
      shorter travel and a hair of scale reads as the screen settling rather than
      arriving. */
-  /* 2026-12-12: no fade, and never two screens on top of each other. The old
-     screen shuts to a slit FIRST (.3s), then the new one opens from a slit, the
-     same move the tale of the tape's panel makes. The .32s delay with `backwards`
-     is what keeps the new screen shut until the old one has gone. */
-  .view{display:none;width:100%;max-width:1640px;animation:vin .46s cubic-bezier(.16,.8,.3,1) .32s backwards;}
+  .view{display:none;width:100%;max-width:1640px;animation:vin .78s cubic-bezier(.16,1,.3,1);}
   .view.on{display:block;}
-  @keyframes vin{from{clip-path:inset(50% -300px 50% -300px);transform:scale(1.015);}
-                 to{clip-path:inset(-300px -300px -300px -300px);transform:none;}}
+  @keyframes vin{from{opacity:0;transform:translateY(14px) scale(.992);}
+                 to{opacity:1;transform:none;}}
   /* Leaving view: JS pins it in place first (see hideView) so lifting it out of
      the flex flow can't make it jump, then it lifts away instead of blinking off. */
-  .view.out{display:block;animation:vout .3s cubic-bezier(.5,0,.85,.45) forwards;
+  .view.out{display:block;animation:vout .6s cubic-bezier(.4,0,.7,.3) forwards;
     pointer-events:none;z-index:1;}
-  @keyframes vout{from{clip-path:inset(-300px -300px -300px -300px);}
-                  to{clip-path:inset(50% -300px 50% -300px);}}
+  @keyframes vout{from{opacity:1;transform:none;}
+                  to{opacity:0;transform:translateY(-12px) scale(.994);}}
 
   /* The card's BOUTS come in behind the heading rather than with it, so a
      twelve-bout card lands as a card being dealt instead of a block appearing.
@@ -3454,7 +3450,7 @@ function renderTvs(mt){
 // Retire the visible view with an animation instead of dropping it to
 // display:none. It's pinned at its measured position first, because .out takes
 // it out of the stage's flex flow and it would otherwise snap before fading.
-const VOUT_MS=300      // must match .view.out's animation length
+const VOUT_MS=600      // must match .view.out's animation length
 function hideView(el){
   if(!el.classList.contains('on')) return
   if(el.id === 'v-recap'){   // fades in place (see #v-recap): no pinning, no out class
