@@ -7,7 +7,7 @@
 <!-- THE SOLO FIGHT CLOCK, shared by UBA and GFL. Do not put this URL in a
      scene: use uba-fight-clock.html or gfl-fight-clock.html, which are thin
      doors that hand this page a league. Opened bare it dresses as UBA. -->
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,900;1,900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:ital,wght@0,700;0,900;1,900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
 
 /* ── GFL: fire on the REVEALS ─────────────────────────────────
@@ -281,103 +281,78 @@ body{width:1920px;height:1080px;overflow:hidden;background:transparent;position:
      narrower, and the names inside are clipped by the bar's own overflow. */
   transition:opacity .18s ease;
 }
-/* Closed = just the clock block. The whole graphic holds full opacity for the
-   ENTIRE contraction and only goes at 620ms, once the bar has finished drawing
-   in -- so it disappears at a point instead of dissolving while it moves. That
-   single delay is what separates "switched off" from "faded out"; a broadcast
-   bar cuts, it does not evaporate. */
-.hud-root.off{opacity:0;pointer-events:none;transition:opacity .26s ease 1.02s;}
-.hud-root .main-bar,.hud-root .bottom-strip{
-  transition:width .88s cubic-bezier(.16,.8,.3,1);}
-/* !important because .main-bar.wide.odds is the same specificity and is
-   declared later -- hiding the clock while a trunk or odds panel is still
-   expanded would otherwise leave it parked at 1102px and pop out at full
-   width on the next reveal. */
-/* 112px = the collapsed centre (88) + both corner slits (7+7) + both edge
-   accents (5+5). While the centre was a fixed 200 this could not go below 224,
-   which is why it still looked like a chunk of bar rather than a vanishing
-   point.
-   Stated exactly so the closed state is a decision, not a leftover.
-   NOW 112px: the centre collapses to 88 as well, so the old 224 floor is gone
-   and the bar shuts to little more than a token. */
-/* Delayed by 200ms so everything inside has already cleared. Simultaneous was
-   the mistake: the bar was narrowing THROUGH content that had not finished
-   leaving. UBAe's order -- parts retract, then the frame goes -- is what makes
-   a close read as deliberate. */
-.hud-root.off .main-bar,.hud-root.off .bottom-strip{
-  width:112px !important;
-  transition:width .8s cubic-bezier(.16,.8,.3,1) .22s;}
+/* ═══ IN AND OUT: PIECE BY PIECE (2026-12-12) ══════════════════════════════════
+   The clock used to leave by pulling every part into the centre at once: the
+   names slid inward, the bar narrowed inward, the strips shrank inward, and it
+   all clumped on the clock before fading. Now nothing travels toward anything
+   else. Every piece stays where it sits and shuts on its own spot, one after
+   another, each starting before the last has finished: bottom strip, edges,
+   names, corner colours, timer, round, and the clock block last. The way in
+   is the same moves played backward, so the clock block lands first.
+   setClock() in the script owns the order; these are the moves. Only
+   transform, clip-path, opacity and filter move, so nothing re-lays-out. */
+.hud-root.off{opacity:0;pointer-events:none;transition:none;}
+.hud-root.xout{pointer-events:none}
+.hud-root.xout,.hud-root.xout *{transition:none !important}
+.hud-root.xout .main-bar{clip-path:none !important;overflow:visible !important}
+.hud-root.xout .fighter-slot{overflow:hidden}
+.hud-root.xout .pip-strip,.hud-root.xout .match-float,.hud-root.xout .format-float{display:none}
+.hud-root.xout [data-p]{animation-duration:.2s;animation-timing-function:cubic-bezier(.5,0,.85,.45);animation-fill-mode:both;
+  animation-delay:calc(var(--i) * 70ms)}
+@keyframes pUp  {to{transform:scaleY(0);filter:brightness(2.4)}}
+@keyframes pToR {from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+@keyframes pToL {from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 100% 0 0)}}
+@keyframes pFlip{60%{filter:brightness(2.6)}to{transform:scaleY(0);filter:brightness(3)}}
+@keyframes pLine{55%{transform:scale(1,.06);filter:brightness(4)}to{transform:scale(0,.06);filter:brightness(4)}}
+@keyframes pTxt {to{transform:translateY(130%);opacity:0}}
+@keyframes pTxtUp{to{transform:translateY(-130%);opacity:0}}
+@keyframes pGone{to{opacity:0;transform:scaleX(0)}}
+.hud-root.xout .bottom-strip{transform-origin:50% 0;animation-name:pUp}
+.hud-root.xout .bar-accent{transform-origin:50% 50%;animation-name:pFlip}
+.hud-root.xout .fighter-slot.left{animation-name:pToR}.hud-root.xout .fighter-slot.right{animation-name:pToL}
+.hud-root.xout .corner-slit{transform-origin:50% 50%;animation-name:pFlip}
+.hud-root.xout .timer-zone{animation-name:pTxt}.hud-root.xout .round-count-box{animation-name:pTxtUp}
+.hud-root.xout .bar-centre{overflow:hidden;transform-origin:50% 50%;animation-name:pLine;animation-duration:.26s}
+/* the bar's own top hairline, light canvases and (GFL) fire are not pieces: they go when the names go */
+.hud-root.xout .main-bar::before,.hud-root.xout .main-bar canvas,.hud-root.xout .main-bar .fire,.hud-root.xout .main-bar .fire-flash{
+  animation:pGone .2s cubic-bezier(.5,0,.85,.45) both;animation-delay:calc(var(--gi,2) * 70ms)}
+.hud-root.xin [data-p],.hud-root.xin .main-bar::before,.hud-root.xin .main-bar canvas,.hud-root.xin .main-bar .fire,.hud-root.xin .main-bar .fire-flash{animation-direction:reverse}
+/* GFL and Underground keep the one-bar look. For the move the bar's glass is handed to the pieces at the
+   same colour, so each takes its share with it and nothing is left standing. .756 = the centre's .42 over the bar's .58. */
+body:not(.prism) .hud-root.xout .main-bar{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+body:not(.prism) .hud-root.xout .fighter-slot{background:rgba(var(--c-panel),.58);border-top:1px solid rgba(var(--c-key),.28);border-bottom:1px solid rgba(var(--c-key),.28)}
+body:not(.prism) .hud-root.xout .bar-centre{background:rgba(var(--c-panel),.756) !important;border-top:1px solid rgba(var(--c-key),.28);border-bottom:1px solid rgba(var(--c-key),.28)}
 
-/* The centre block was the floor: 200px and flex-shrink:0, so the bar could
-   never close past 224 and the round box + timer sat there at full size right
-   up to the cut. It now collapses too -- the round box and timer scale down
-   into the middle and clear FIRST, then the block itself narrows, letting the
-   whole bar shut to 112px. transform-origin is the centre on both so they
-   converge on the clock's own axis rather than drifting to one side. */
-.hud-root .bar-centre{
-  transition:width .74s cubic-bezier(.16,.8,.3,1) .22s;}
-.hud-root.off .bar-centre{width:88px;overflow:hidden;
-  transition:width .62s cubic-bezier(.16,.8,.3,1) .16s;}
-.hud-root .round-count-box,.hud-root .timer-zone{
-  transform-origin:50% 50%;
-  transition:transform .5s cubic-bezier(.16,1,.3,1) .42s, opacity .32s ease .46s;}
-.hud-root.off .round-count-box,.hud-root.off .timer-zone{
-  opacity:0;transform:scale(.62);
-  transition:transform .34s cubic-bezier(.55,0,.25,1), opacity .19s ease;}
+/* No POWERED BY line on any league (Castle, 2026-12-12). Hidden, not removed, so the two links keep their sides. */
+.strip-c{visibility:hidden !important}
 
-/* The bout/format floats sit ABOVE the bar at left:0 and right:0, so as it
-   contracts to 224px the two boxes converge and collide with each other --
-   that was the overlap still visible at the end of the close. Borrowed from
-   the UBAe clock, whose round tab and BO5 strip retract INTO the main row
-   before the row itself leaves: they tuck down into the bar and are gone
-   before it starts narrowing, so there is never a frame where they share
-   space. Opacity outruns the movement because they are z-index:15, above the
-   bar -- they must be invisible by the time they pass over it. */
-.hud-root .match-float,.hud-root .format-float{
-  transition:transform .52s cubic-bezier(.16,1,.3,1) .34s, opacity .3s ease .38s;}
-.hud-root.off .match-float,.hud-root.off .format-float{
-  opacity:0;transform:translateY(34px) scale(.94);
-  transition:transform .4s cubic-bezier(.55,0,.25,1), opacity .17s ease;}
+/* NO TOP STRIP on any league (Castle, 2026-12-12): the clock says who, which round and how long. */
+.event-strip{display:none !important}
 
-/* The name panels TUCK BEHIND the centre block rather than merely narrowing.
-   .bar-centre is already z-index:8 against the slots' z-index:6, so the
-   layering was right -- nothing was sliding under it. They now translate
-   inward on the trunk curve while the bar itself contracts, which is the
-   same read as a corner slit disappearing back behind the bar.
-   They also fade, because .bar-centre's background is only 42% opaque: a
-   fully-lit name would ghost through the glass instead of vanishing behind
-   it. The fade is fast and front-loaded so the movement is what you see. */
-.hud-root .fighter-slot{
-  transition:transform .82s cubic-bezier(.16,.8,.3,1), opacity .34s ease .46s;}
-.hud-root.off .fighter-slot{
-  opacity:0;transition:transform .72s cubic-bezier(.16,.8,.3,1), opacity .16s ease;}
-.hud-root.off .fighter-slot.left{transform:translateX(54%);}
-.hud-root.off .fighter-slot.right{transform:translateX(-54%);}
-
-/* The strip's text has nowhere to tuck, so it simply clears -- fast on the way
-   out, and on the way in it waits until the bar is nearly full width. Arriving
-   early is what made it look cramped and doubled-up mid-move. */
-.hud-root .strip-l,.hud-root .strip-c,.hud-root .strip-r{
-  transition:opacity .3s ease .42s;}
-.hud-root.off .strip-l,.hud-root.off .strip-c,.hud-root.off .strip-r{
-  opacity:0;transition:opacity .15s ease;}
-
-
-/* The event strip above the bar has nothing to collapse into, so it gets the
-   one move that is not a width: it drops back into the bar on the way out and
-   lifts out of it on the way in, timed to land AFTER the bar has opened. */
-/* It was popping, not retracting. Two reasons: scaleX with no transform-origin
-   pinched it toward its own left edge instead of its centre, and the opacity
-   ran in 160ms against a 460ms move -- so it was invisible for two-thirds of a
-   journey nobody could see. Now it collapses along its own centre line, on the
-   trunk curve, with the fade trailing the movement rather than outrunning it,
-   and it sinks INTO the bar rather than nudging 10px. */
-.hud-root .event-strip{
-  transform-origin:50% 100%;
-  transition:opacity .38s ease .58s, transform .7s cubic-bezier(.16,.8,.3,1) .5s;}
-.hud-root.off .event-strip{
-  opacity:0;transform:translateY(16px) scaleX(.18);
-  transition:opacity .3s ease .06s, transform .5s cubic-bezier(.16,.8,.3,1);}
+/* ═══ THE PRISM CLOCK: UBA (2026-12-12) ═════════════════════════════════════
+   The chat stack's glass on the fight clock, kept purple: tinted panes, a
+   cyan-purple-pink edge, names split pink and cyan. Every piece is its own
+   pane. No backdrop blur: this page is a browser source with nothing behind
+   it, so a blur would cost frames and blur nothing. GFL and Underground do
+   not get this class and keep their look. */
+body.prism .main-bar{background:transparent !important;border-color:transparent !important;box-shadow:none !important;clip-path:none !important;overflow:visible !important}
+body.prism .main-bar::before{display:none}
+body.prism #holoCanvas,body.prism #hudFlowers{opacity:.35}
+body.prism .match-float,body.prism .format-float,body.prism .pip-strip{display:none !important}
+body.prism .fighter-slot{overflow:hidden;border-top:1px solid rgba(255,255,255,.26);border-bottom:1px solid rgba(255,255,255,.12);
+  background:linear-gradient(100deg,rgba(255,255,255,.14),rgba(155,48,255,.30) 60%,rgba(0,229,255,.12)),rgba(20,6,48,.5) !important}
+body.prism .fighter-slot.right{background:linear-gradient(260deg,rgba(255,255,255,.14),rgba(155,48,255,.30) 60%,rgba(0,229,255,.12)),rgba(20,6,48,.5) !important}
+body.prism .f-name{color:#fff !important;animation:none !important;
+  text-shadow:3px 0 0 #ff33cc,-3px 0 0 rgba(0,229,255,.85),0 0 24px rgba(155,48,255,.6) !important}
+body.prism .bar-accent{width:7px !important;background:linear-gradient(180deg,#00e5ff,#9b30ff,#ff33cc) !important;
+  box-shadow:0 0 18px rgba(204,102,255,.85) !important}
+body.prism .bar-centre{background:linear-gradient(180deg,rgba(40,12,90,.82),rgba(22,4,52,.86)) !important;
+  border-top:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.14)}
+body.prism .round-count-box{background:rgba(155,48,255,.28) !important}
+body.prism .round-text{font-family:'Press Start 2P','Share Tech Mono',monospace !important;font-size:9px !important;letter-spacing:.22em !important;
+  color:#e3c4ff !important;text-shadow:0 0 12px rgba(204,102,255,.8),1px 1px 0 #000 !important}
+body.prism #fightTimer{color:#fff !important;text-shadow:2px 0 0 rgba(255,51,204,.75),-2px 0 0 rgba(0,229,255,.7),0 0 18px rgba(155,48,255,.6) !important}
+body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rgba(30,8,70,.76)) !important;border-top:1px solid rgba(255,255,255,.16)}
 
 /* corner colours live on the OUTER EDGES of the bar (the accents), plus
    UFC-style trunk reveals: side panels that extend out from behind the bar,
@@ -803,6 +778,7 @@ body{width:1920px;height:1080px;overflow:hidden;background:transparent;position:
     const c = LEAGUE_COPY[key]
     document.body.classList.toggle('gfl', key === 'gfl')
     document.body.classList.toggle('ug', key === 'ug')
+    document.body.classList.toggle('prism', key === 'uba')   // UBA wears the prism clock; GFL and Underground keep theirs
     window.VGA_ART = c.art
     const set = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v }
     set('brandName', c.name); set('brandSub', c.sub); set('eventStripText', c.org)
@@ -814,6 +790,7 @@ body{width:1920px;height:1080px;overflow:hidden;background:transparent;position:
     const q = new URLSearchParams(location.search).get('league')
     if(q) window.VGA_setLeague(q)
   }catch{}
+  if(!document.body.dataset.league) window.VGA_setLeague('uba')   // opened with no league: UBA, as the page has always drawn
 
   const cv=document.getElementById('brandFlower');
   if(!cv)return;
@@ -1177,6 +1154,27 @@ function flipSwap(el, text){
     const t = +localStorage.getItem('vga-cs-aside')
     if(t && Date.now() - t < 6 * 3600e3){ document.querySelector('.hud-root').classList.add('off'); window._steppedAside = true }
   }catch{}
+
+  /* SHOW / HIDE, piece by piece. THE ORDER OUT; a group in [ ] goes together. In is the same list
+     backward. Each piece gets its place in the queue (--i) and the CSS above does the move.
+     A press in the middle of a move wins at once: the old move is dropped and the new one starts. */
+  const X_ORDER = [['.bottom-strip'], ['.bar-accent'], ['.fighter-slot'], ['.corner-slit'], ['.timer-zone'], ['.round-count-box'], ['.bar-centre']]
+  const X_LEN = (X_ORDER.length - 1) * 70 + 260 + 60
+  let xRun = 0
+  function xClear(hud){ hud.classList.remove('xout', 'xin'); hud.style.removeProperty('--gi')
+    hud.querySelectorAll('[data-p]').forEach(e => { e.removeAttribute('data-p'); e.style.removeProperty('--i') }) }
+  function setClock(on){
+    const hud = document.querySelector('.hud-root'); on = !!on
+    const isOn = !hud.classList.contains('off') && !(hud.classList.contains('xout') && !hud.classList.contains('xin'))
+    if(on === isOn) return
+    const run = ++xRun, n = X_ORDER.length
+    xClear(hud)
+    X_ORDER.forEach((grp, i) => grp.forEach(sel => hud.querySelectorAll(sel).forEach(e => { e.setAttribute('data-p', ''); e.style.setProperty('--i', on ? n - 1 - i : i) })))
+    hud.style.setProperty('--gi', on ? n - 3 : 2)
+    hud.classList.add('xout'); if(on){ hud.classList.add('xin'); hud.classList.remove('off') }
+    setTimeout(() => { if(run !== xRun) return; if(!on) hud.classList.add('off'); xClear(hud) }, X_LEN)
+  }
+  window.__clock = setClock   // preview / testing
   _sb.channel('vga-overlay').on('broadcast',{event:'cmd'},({payload:c})=>{
     // LEAGUE GATE — every command, not just 'clock'.
     //
@@ -1203,7 +1201,7 @@ function flipSwap(el, text){
     // is left alone, so it is not "returned" later against their wishes.
     if(c.series){
       const hud = document.querySelector('.hud-root')
-      if(!hud.classList.contains('off')){ hud.classList.add('off'); window._steppedAside = true }
+      if(!hud.classList.contains('off')){ setClock(false); window._steppedAside = true }
       // Remembered across a refresh: this page comes back UP by default, and
       // an OBS refresh in the middle of a contender night would put it on
       // screen beside the series' own clock until the next deck press.
@@ -1215,7 +1213,7 @@ function flipSwap(el, text){
     if(c.league){
       try{ localStorage.removeItem('vga-cs-aside') }catch{}
       if(window._steppedAside){ window._steppedAside = false
-        document.querySelector('.hud-root').classList.remove('off') }
+        setClock(true) }
     }
     // THE SKIN. Every command the deck sends carries its league, so the clock
     // re-themes itself off the same stamp it already gates on -- no second
@@ -1228,7 +1226,7 @@ function flipSwap(el, text){
     // An Underground card rides the GFL deck mode with a `ug` stamp: green skin.
     if(c.league && window.VGA_setLeague) window.VGA_setLeague(c.ug ? 'ug' : c.league)
     if(c.type==='clock'){
-      document.querySelector('.hud-root').classList.toggle('off', c.show===false); return
+      setClock(c.show!==false); return
     }
     if(c.type==='bout'){
       const d=c.d||{}
