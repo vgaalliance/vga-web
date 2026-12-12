@@ -266,7 +266,11 @@ function load(d){
   $('bdNum').style.fontSize = String(bd[1] || '').length > 3 ? '44px' : '92px'      // a named night ("VICE CITY") instead of a number
   $('bdNum').style.lineHeight = String(bd[1] || '').length > 3 ? '52px' : '84px'
   const rail = (d.rail || 'UBA') + '  •  FIGHT NIGHT'
-  document.querySelectorAll('.railbox span').forEach(s => s.textContent = rail)
+  // No words on the side rails (Castle, 2026-12-12). ?rails=words puts them back,
+  // ?rails=none takes the rails off altogether.
+  const railMode = new URLSearchParams(location.search).get('rails') || 'blank'
+  document.querySelectorAll('.railbox span').forEach(s => s.textContent = railMode === 'words' ? rail : '')
+  document.querySelectorAll('.railbox').forEach(b => b.style.display = railMode === 'none' ? 'none' : '')
   // the opaque variant: an image behind each band
   const bg = d.bg || []
   ;[['bgT', bg[0]], ['bgB', bg[1] || bg[0]]].forEach(([id, u]) => { const e = $(id)
