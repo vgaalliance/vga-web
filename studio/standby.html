@@ -4202,6 +4202,13 @@ LINK.on('broadcast',{event:'cmd'},async ({payload:c})=>{
   if(c.split){
     document.querySelectorAll('.splitlbl').forEach(el=>{ el.textContent='UBAe · '+c.split })
   }
+  // NEXT UP plays in a frame on top of this page. Whatever board is open leaves first, with its
+  // own exit, so NEXT UP never lands on a fight card and never ends with one still standing
+  // behind it (Castle, 2026-12-12). Nothing comes back by itself: the next press decides.
+  if(c.type==='nextup'){
+    if(c.on!==false && new URLSearchParams(location.search).get('nextup')!=='0') show('off')
+    return
+  }
   if(c.type==='standby'){
     // every board press carries the deck's Callouts switch, so a reloaded
     // source picks it back up instead of defaulting to ON behind the deck's back
