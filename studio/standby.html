@@ -491,6 +491,7 @@
     text-shadow:0 0 16px rgba(255,206,0,.45);border-top:none;}
   .plr.champ .cn{font-family:'Press Start 2P',monospace;font-size:9px;
     letter-spacing:.2em;color:rgba(255,206,0,.75);display:block;margin-bottom:3px;}
+  .plr.gold,.plr.gold .rk{color:#ffce00;font-weight:900;text-shadow:0 0 16px rgba(255,206,0,.45);}
   .plr .rk{color:var(--hi);font-weight:900;margin-right:8px;}
   .plr.vacant{color:var(--dim);font-style:italic;}
   .tcol.gold{border-top-color:#ffce00;}
@@ -1865,12 +1866,16 @@ async function loadUba(rk){
       })
     const champs = beltsOf('pro')
     const gflChamps = beltsOf('amateur')
+    // the BMF belt is not a division's, so it is its own list: the holder is
+    // yellow at their rank and gets a row on the champions screen
+    const bmf = (tt||[]).filter(t => t.kind!=='weight_class' && t.holder_name && t.level==='pro')
+      .map(t => ({ name:t.name, display_name:t.holder_name, ...(rec[t.holder_name] || {hasRec:false}) }))
     // split by level -- pro to the UBA board (the amateur ladder is real data
     // now, seeded 2026-08-08, and unfiltered it interleaved: two #1s per
     // division), amateur to the GFL board
-    renderRankBoard('ubarankContent', (rk||[]).filter(r=>r.level!=='amateur'), champs)
+    renderRankBoard('ubarankContent', (rk||[]).filter(r=>r.level!=='amateur'), champs, bmf.map(b=>b.display_name))
     renderRankBoard('gflrankContent', (rk||[]).filter(r=>r.level==='amateur'), gflChamps)
-    renderChamps(champs)
+    renderChamps(champs, bmf)
     renderP4P(p4||[], champs)
     renderFotm((fm||[])[0], champs, p4||[])
     // the real cards when every read answers; the text checklist when one does not
@@ -1888,14 +1893,17 @@ const recOf=f=> (f && f.hasRec===false) ? ''
   : `${f.wins||0}-${f.losses||0}${f.draws?'-'+f.draws:''}`
 const champIn=(champs,wc)=> champs.find(c=>c.weight_class===wc)
 
-function renderChamps(champs){
+function renderChamps(champs, bmf){
   document.getElementById('champContent').innerHTML = UBA_DIVS.map(([w,lbl])=>{
     const c=champIn(champs,w)
     return `<div class="beltrow${c?'':' open'}">
       <div class="div">${lbl}<small>${c?'CHAMPION':'TITLE OPEN'}</small></div>
       <div class="who">${c?c.display_name:'Vacant'}</div>
       <div class="rec">${c?recOf(c):''}</div></div>`
-  }).join('')
+  }).join('') + (bmf||[]).map(b => `<div class="beltrow">
+      <div class="div">${/bmf/i.test(b.name||'') ? 'BMF' : (b.name||'')}<small>CHAMPION</small></div>
+      <div class="who">${b.display_name}</div>
+      <div class="rec">${recOf(b)}</div></div>`).join('')
 }
 
 function renderP4P(rows, champs){
@@ -2815,8 +2823,9 @@ const UBA_DIVS=[['lightweight','LIGHTWEIGHT'],['middleweight','MIDDLEWEIGHT'],['
 // division missing. The belt holder is pinned above rank 1 and isn't given a
 // number, because they aren't ranked -- they're who the ranking is chasing.
 // (The UBAe rankings screen has the same gap; same fix applies there.)
-function renderRankBoard(containerId, rk, champs){
-  champs=champs||[]
+// A yellow name = a champion. No word beside it (Castle, 2026-12-12).
+function renderRankBoard(containerId, rk, champs, gold){
+  champs=champs||[]; gold=new Set(gold||[])
   const el = document.getElementById(containerId); if(!el) return
   el.innerHTML = UBA_DIVS.map(([w,lbl])=>{
     const c=champIn(champs,w)
@@ -2824,8 +2833,8 @@ function renderRankBoard(containerId, rk, champs){
       .filter(r=>!c || r.fighter_name!==c.display_name)     // never list them twice
       .slice(0,16)
     return `<div class="tcol${c?' gold':''}"><div class="th" style="font-size:24px">${lbl}</div>
-      ${c?`<div class="plr champ"><span class="cn">CHAMPION</span>${c.display_name}</div>`:''}
-      ${rows.map(r=>`<div class="plr"><b class="rk">${r.rank}</b>${r.fighter_name}</div>`).join('')
+      ${c?`<div class="plr champ">${c.display_name}</div>`:''}
+      ${rows.map(r=>`<div class="plr${gold.has(r.fighter_name)?' gold':''}"><b class="rk">${r.rank}</b>${r.fighter_name}</div>`).join('')
         || (c?'':'<div class="plr vacant">—</div>')}</div>`
   }).join('')
 }
