@@ -305,7 +305,7 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
     <!-- RANK / RECORD / ODDS BAR — three-part dark bar: small rank
          box, win-loss record, betting-odds tag. Bolder text and a
          thicker bar than the old version, no flag/flower elements. -->
-    <div style="display:flex; align-items:stretch; margin-top:14px; height:46px; width:360px;">
+    <div class="old-bar" style="display:none; align-items:stretch; margin-top:14px; height:46px; width:360px;">
       <div id="rankLeft" style="width:42px; background:hsl(276,60%,32%); display:flex; align-items:center; justify-content:center;
         font-size:15px; font-weight:800; color:#f3f1fa;">—</div>
       <div id="recCellLeft" class="rec-cell" style="flex:1; background:#15111c; display:flex; align-items:center; padding-left:16px; border-left:1px solid hsla(265,20%,40%,0.3);">
@@ -328,7 +328,7 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
     <div id="nameRight" style="font-size:46px; font-weight:900; color:#f3f1fa; letter-spacing:1px; text-transform:uppercase;">FIGHTER NAME</div>
     <div style="height:2px; width:260px; background:linear-gradient(90deg, transparent, hsla(276,95%,66%,0.95)); margin-top:10px; margin-left:auto;"></div>
     <!-- RANK / RECORD / ODDS BAR — mirrored: odds, record, rank box -->
-    <div style="display:flex; align-items:stretch; justify-content:flex-end; margin-top:14px; height:46px; width:360px; margin-left:auto;">
+    <div class="old-bar" style="display:none; align-items:stretch; justify-content:flex-end; margin-top:14px; height:46px; width:360px; margin-left:auto;">
       <div style="width:96px; background:#0e0b13; display:flex; align-items:center; justify-content:center; border-right:1px solid hsla(265,20%,40%,0.4);">
         <span id="oddsRight" style="font-size:16px; font-weight:800; color:hsla(265,30%,85%,0.9); letter-spacing:0.5px;">—</span>
       </div>
@@ -351,6 +351,25 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
      record and sank the right one to the bottom edge */
   .rec-cell.has-gfl{flex-direction:column; justify-content:center !important; align-items:flex-start !important; gap:2px;}
   .rec-cell.r.has-gfl{align-items:flex-end !important;}
+  /* THE STRIP (Castle, 2026-12-12): one bar cut into boxes, a small label over each number --
+     division rank, P4P, pro record, GFL record, odds. A box with nothing to say is not drawn,
+     so the bar is as long as what is on file. The old three-part bar stays in the page, hidden,
+     because the intro, the edit panel and the deck all write to its ids; plateDraw() copies
+     from it. The rank box names its division (HW RANK) so it is never read as P4P. */
+  .pstrip{display:inline-flex; height:60px; background:#15111c; margin-top:14px; box-shadow:0 4px 14px rgba(0,0,0,.4); color:#f3f1fa;}
+  #namePlateRight .pstrip{flex-direction:row-reverse;}
+  .pcell{display:flex; flex-direction:column; justify-content:center; align-items:center; padding:0 16px; white-space:nowrap;
+    border-left:1px solid hsla(265,20%,45%,.35);}
+  .pcell:first-child{border-left:0;}
+  #namePlateRight .pcell{border-left:0; border-right:1px solid hsla(265,20%,45%,.35);}
+  #namePlateRight .pcell:first-child{border-right:0;}
+  .pcell i{font-style:normal; font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:hsla(265,30%,85%,.75); line-height:1.1;}
+  .pcell b{font-size:24px; font-weight:800; line-height:1.05; letter-spacing:.5px;}
+  .pcell.rank{background:hsl(276,60%,34%);} .pcell.rank i{color:#e7dcff;}
+  .pcell.champ{background:#ffd24a; color:#2a1c00;} .pcell.champ i{color:#5a4300;}
+  .pcell.p4p b, .pcell.p4p i{color:#ffd24a;}
+  .pcell.gfl b{color:hsl(42,78%,70%);}
+  .pcell.odds{background:#0e0b13;}
   .rec-top{white-space:nowrap; line-height:1;}
   .rec-pro, .rec-gfl{display:none;}
   .rec-cell.has-gfl .rec-pro{display:inline; font-size:11px; font-weight:700; letter-spacing:2px;
@@ -2988,6 +3007,7 @@ editOverlay.addEventListener('click', (e) => {
     // The old GYM and P4P rows stay in the page, always blank, so hideEmptyRows drops them.
     set('p4pLeft',DASH); set('p4pRight',DASH); set('gymLeft',DASH); set('gymRight',DASH)
     window.__tapeExtra.Left.p4p = L.p4p||null; window.__tapeExtra.Right.p4p = R.p4p||null
+    try{ plateDraw() }catch(e){}
     swapRowLoad({ STANCE:[L.stance||DASH, R.stance||DASH], GYM:[L.gym||DASH, R.gym||DASH] })
     // A row where NEITHER fighter has the stat is noise: reach is missing for
     // 186 of 276 fighters and age for 143, so a typical bout rendered one real
@@ -3052,10 +3072,39 @@ editOverlay.addEventListener('click', (e) => {
     startSponsorRotator(activeSponsor())
   }
 })()
+// The strip under each name. Reads the hidden old bar (rank, record, GFL, odds), the division
+// from the panel's DIVISION row and the P4P the deck sent. Redrawn by apply() and by anything
+// else that writes the old bar (a MutationObserver), so the edit panel needs no change.
+function plateDraw(){
+  const blank=v=>{ const t=String(v||'').trim(); return t===''||t==='\u2014'||t==='-'||t==='TBA' }
+  const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+  const txt=id=>(document.getElementById(id)?.textContent||'').trim()
+  for(const S of ['Left','Right']){
+    const old=document.getElementById('rank'+S)?.closest('.old-bar'); if(!old) continue
+    let el=old.nextElementSibling; if(!el || !el.classList.contains('pstrip')){ el=document.createElement('div'); el.className='pstrip'; old.after(el) }
+    const rank=txt('rank'+S), rec=txt('record'+S), gfl=txt('recGfl'+S).replace(/^GFL\s*/,''), odds=txt('odds'+S)
+    const dv=txt('weight'+S), ab=(!blank(dv) && dv.length<=4) ? dv.toUpperCase()+' ' : ''
+    const p4p=((window.__tapeExtra||{})[S]||{}).p4p
+    const c=(cls,k,v)=>'<div class="pcell '+cls+'"><i>'+esc(k)+'</i><b>'+esc(v)+'</b></div>'
+    let h=''
+    if(rank==='C') h+=c('champ', ab+'CHAMP', 'C'); else if(!blank(rank)) h+=c('rank', ab+'RANK', rank)
+    if(!blank(p4p)) h+=c('p4p','P4P',p4p)
+    if(!blank(rec)) h+=c('','PRO',rec)
+    if(!blank(gfl)) h+=c('gfl','GFL',gfl)
+    if(!blank(odds)) h+=c('odds','ODDS',odds)
+    if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h }
+    el.style.display = h ? '' : 'none'
+  }
+}
+try{ plateDraw()
+  const mo=new MutationObserver(()=>plateDraw())
+  document.querySelectorAll('.old-bar').forEach(b=>mo.observe(b,{subtree:true,childList:true,characterData:true}))
+  for(const id of ['weightLeft','weightRight']){ const e=document.getElementById(id); if(e) mo.observe(e,{subtree:true,childList:true,characterData:true}) }
+}catch(e){ console.warn('[tape] strip', e) }
 // The stance / gym row. swapRowLoad() is given both pairs; the ones with something on file take
 // turns. Only the words move (out upward, in from below), never the row, so the panel's own
 // reveal is left alone. A gym name may wrap onto two lines (data-wrap); a stance never does.
-const SWAP_HOLD = 4500
+const SWAP_HOLD = 8000
 let swapTimer = 0, swapFaces = [], swapAt = 0
 function swapRowPaint(face){
   const l=document.getElementById('stanceLeft'), r=document.getElementById('stanceRight'); if(!l||!r) return
