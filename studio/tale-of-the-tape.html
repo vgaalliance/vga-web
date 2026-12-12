@@ -2981,9 +2981,14 @@ editOverlay.addEventListener('click', (e) => {
     // Written even when absent, as the em-dash: a stale value from the PREVIOUS
     // matchup left standing is worse than an obvious blank, and hideEmptyRows
     // only collapses a row when BOTH sides are the dash.
-    set('stanceLeft',L.stance||DASH); set('stanceRight',R.stance||DASH)
-    set('p4pLeft',L.p4p||DASH);       set('p4pRight',R.p4p||DASH)
-    set('gymLeft',L.gym||DASH);       set('gymRight',R.gym||DASH)
+    // ONE ROW FOR STANCE AND GYM (Castle, 2026-12-12). Both are short, both are often missing,
+    // and two rows for them made the panel too tall. The row shows stance, then gym, and swaps
+    // every few seconds; with only one of the two on file it shows that one and never moves.
+    // The P4P row is gone from the panel: the value is kept on __tapeExtra for the name plate.
+    // The old GYM and P4P rows stay in the page, always blank, so hideEmptyRows drops them.
+    set('p4pLeft',DASH); set('p4pRight',DASH); set('gymLeft',DASH); set('gymRight',DASH)
+    window.__tapeExtra.Left.p4p = L.p4p||null; window.__tapeExtra.Right.p4p = R.p4p||null
+    swapRowLoad({ STANCE:[L.stance||DASH, R.stance||DASH], GYM:[L.gym||DASH, R.gym||DASH] })
     // A row where NEITHER fighter has the stat is noise: reach is missing for
     // 186 of 276 fighters and age for 143, so a typical bout rendered one real
     // number under three em-dashes and read as broken data rather than absent
@@ -3047,6 +3052,33 @@ editOverlay.addEventListener('click', (e) => {
     startSponsorRotator(activeSponsor())
   }
 })()
+// The stance / gym row. swapRowLoad() is given both pairs; the ones with something on file take
+// turns. Only the words move (out upward, in from below), never the row, so the panel's own
+// reveal is left alone. A gym name may wrap onto two lines (data-wrap); a stance never does.
+const SWAP_HOLD = 4500
+let swapTimer = 0, swapFaces = [], swapAt = 0
+function swapRowPaint(face){
+  const l=document.getElementById('stanceLeft'), r=document.getElementById('stanceRight'); if(!l||!r) return
+  const lab=l.closest('.stat-row').querySelector('.stat-label')
+  for(const el of [l,r]){ if(face.k==='GYM') el.dataset.wrap='1'; else { delete el.dataset.wrap; el.style.whiteSpace='nowrap'; el.style.lineHeight='' } }
+  l.textContent=face.v[0]; r.textContent=face.v[1]; if(lab) lab.textContent=face.k
+  try{ fitStatVals() }catch(e){}
+}
+function swapRowLoad(pairs){
+  clearInterval(swapTimer); swapTimer=0
+  const blank=v=>{ const t=String(v||'').trim(); return t===''||t==='\u2014'||t==='-' }
+  swapFaces = Object.keys(pairs).filter(k=>!(blank(pairs[k][0])&&blank(pairs[k][1]))).map(k=>({k, v:pairs[k]}))
+  swapAt = 0
+  swapRowPaint(swapFaces[0] || { k:'STANCE', v:['\u2014','\u2014'] })      // neither on file: both dashes, and the row drops out
+  if(swapFaces.length < 2) return
+  swapTimer = setInterval(()=>{
+    const l=document.getElementById('stanceLeft'), r=document.getElementById('stanceRight'); if(!l||!r) return
+    const parts=[l, r, l.closest('.stat-row').querySelector('.stat-label')].filter(Boolean)
+    const out=parts.map(el=>el.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-9px)'}],{duration:190,easing:'cubic-bezier(.5,0,.85,.45)',fill:'forwards'}))
+    setTimeout(()=>{ swapAt=(swapAt+1)%swapFaces.length; swapRowPaint(swapFaces[swapAt]); out.forEach(a=>a.cancel())
+      parts.forEach(el=>el.animate([{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.16,.8,.3,1)'})) }, 200)
+  }, SWAP_HOLD)
+}
 // Empty on BOTH sides -> the row is removed for this matchup. One side blank
 // still renders, so a fighter with no listed reach shows the em-dash against
 // an opponent who has one -- that comparison is the point of the tape.
