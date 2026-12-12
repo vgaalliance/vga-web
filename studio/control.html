@@ -909,6 +909,7 @@ const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
 
 const channel = sb.channel('vga-overlay')
+const LAST_TAPE={ d:null, on:false, at:0 }   // the last tale of the tape this deck sent (see tapehello)
 // The tape reports whenever it shows or hides -- including its own three-minute
 // auto-hide, an OBS refresh, or another deck driving it. The button follows
 // that, so it can never be out of step with what is on air.
@@ -918,7 +919,11 @@ channel.on('broadcast',{event:'cmd'},({payload:p})=>{
   // scoring a fight tells this one. Both live with the card code (WINS below).
   if(p.type==='cardhello' && window.chatSend) window.chatSend()   // a reloaded standby gets the hidden list back
   if(p.type==='cardhello' || p.type==='cardwin'){ if(window.winsHeard) window.winsHeard(p); return }
+  // A tape page that has just loaded in OBS asks what it missed while its source was shut.
+  // Answer with the last matchup this deck sent, and whether it is meant to be on air.
+  if(p.type==='tapehello'){ if(LAST_TAPE.d) channel.send({type:'broadcast',event:'cmd',payload:{type:'tape-sync', d:LAST_TAPE.d, on:LAST_TAPE.on, at:LAST_TAPE.at}}); return }
   if(p.type!=='tape-state') return
+  if(!p.on) LAST_TAPE.on=false
   if(window.setTapeBtn) window.setTapeBtn(p.on)
 })
 channel.subscribe(s=>{ const el=document.getElementById('status')
@@ -929,6 +934,7 @@ channel.subscribe(s=>{ const el=document.getElementById('status')
 // the UBA one, which is centred -- so where they sit depends on which show is
 // running, and the overlay cannot know unless we tell it on every message.
 window.send=cmd=>{ if(cmd && cmd.league==null) cmd.league = EV
+  if(cmd && cmd.type==='tape'){ if(cmd.d) LAST_TAPE.d=cmd.d; if(cmd.show===true){ LAST_TAPE.on=true; LAST_TAPE.at=Date.now() } if(cmd.on===false) LAST_TAPE.on=false }
   // every board press also carries the Callouts switch (see mnCalloutsToggle)
   if(cmd && cmd.type==='standby' && cmd.callouts==null) cmd.callouts = window._calloutsOn!==false
   // ...and, while a Contender Series card is loaded, whose series it is. That
@@ -2918,7 +2924,9 @@ function ubaDraw(){
       const i=UBA.bouts.indexOf(b)
       const chip=(side,name)=>{
         const st=b.winner===side?' picked':(b.winner?' used':'')
-        return `<span class="mnchip${st}" onclick="ubaWin(${i},'${side}')">${name}</span>`
+        // each name wears its corner colour, faintly, so the game lobby can be set from here
+        const col=document.getElementById(side==='a'?'ubaColorL':'ubaColorR').value
+        return `<span class="mnchip${st}" style="background-image:linear-gradient(${col}33,${col}33);box-shadow:inset 0 -3px 0 ${col}" onclick="ubaWin(${i},'${side}')">${name}</span>`
       }
       html+=`<div class="row" style="margin-bottom:6px;align-items:center;flex-wrap:wrap">
         <button style="min-width:104px;padding:4px 10px${UBA.armed===i?';':''}" class="${UBA.armed===i?'active':''}"
@@ -3077,6 +3085,7 @@ function drawSwatches(){
       box.appendChild(b)
     })
   })
+  try{ if(UBA.bouts.length) ubaDraw() }catch(e){}   // the tracker's names wear these colours
 }
 // the deck's global button rule adds [ ] brackets — strip them on swatches
 const _swStyle=document.createElement('style')

@@ -3016,7 +3016,10 @@ editOverlay.addEventListener('click', (e) => {
   // never a reload.
   const remember=(d,on)=>{ try{
     const prev = JSON.parse(localStorage.getItem('vga.tape')||'null') || {}
-    localStorage.setItem('vga.tape', JSON.stringify({ d: d || prev.d || null, on }))
+    // `at` = when it last went on air. A saved "on" older than the auto-hide is a tape that
+    // should already be gone: the page was shut (OBS closes a source that is not visible) so
+    // neither the auto-hide nor the deck's Hide ever reached it.
+    localStorage.setItem('vga.tape', JSON.stringify({ d: d || prev.d || null, on, at: on ? (prev.on && prev.at ? prev.at : Date.now()) : 0 }))
   }catch{} }
 
   function apply(d){
@@ -3071,6 +3074,7 @@ editOverlay.addEventListener('click', (e) => {
     fitAll()
   }
 
+  let syncUntil = 0
   const _ch = _sb.channel('vga-overlay')
   // Fire-and-forget: if the deck is not open, nobody is listening and that is
   // fine. It must never be something playTape waits on.
@@ -3084,9 +3088,23 @@ editOverlay.addEventListener('click', (e) => {
       if(pinSponsor(c.key)) startSponsorRotator(activeSponsor())
       return
     }
+    // CATCH-UP. OBS shuts this page while its scene is not showing, so a matchup loaded on the
+    // deck in the meantime never arrived and the page woke up with the LAST fight's tape. On
+    // load it asks the deck (tapehello) and the deck answers with what it last sent. Only
+    // listened to in the first seconds after loading, so it can never replay a tape on air.
+    if(c.type==='tape-sync'){
+      if(performance.now() > syncUntil || !c.d) return
+      syncUntil = 0
+      apply(c.d); if(window.__introReload) window.__introReload()
+      const fresh = c.on && c.at && (Date.now()-c.at) < TAPE_AUTO_HIDE_MS
+      remember(c.d, !!fresh)
+      if(fresh) showTape(); else if(tapeShown) hideTape()
+      return
+    }
     if(c.type!=='tape') return   // tape-state is our own report; ignore it here
     if(c.on===false){ remember(null,false); hideTape(); return }
-    if(c.show===true){ remember(null,true); showTape({ intro: c.intro===true }); return }   // reveal what's loaded
+    if(c.show===true){ try{ const p=JSON.parse(localStorage.getItem('vga.tape')||'null'); if(p){ p.on=false; localStorage.setItem('vga.tape',JSON.stringify(p)) } }catch{}
+      remember(null,true); showTape({ intro: c.intro===true }); return }   // reveal what's loaded (a fresh press restarts the 3 minutes)
     const d=c.d||{}
     apply(d)
     remember(d, tapeShown)
@@ -3096,12 +3114,18 @@ editOverlay.addEventListener('click', (e) => {
     // showTape, not playTape: the deck's one-press button loads and reveals
     // back to back, which is exactly when the photos have had no time to load.
     if(tapeShown) showTape()
-  }).subscribe()
+  }).subscribe(st=>{ if(st==='SUBSCRIBED'){ syncUntil = performance.now()+6000
+    try{ _ch.send({ type:'broadcast', event:'cmd', payload:{ type:'tapehello' } }) }catch{} } })
 
-  try{
+  // Deferred one tick: apply() reaches code further down this script (the stance row), which
+  // does not exist yet while this line runs. Run in place, the restore threw and did nothing.
+  setTimeout(()=>{ try{
     const saved = JSON.parse(localStorage.getItem('vga.tape')||'null')
-    if(saved && saved.on && saved.d){ apply(saved.d); showTape() }
-  }catch{}
+    // only a tape that is still inside its three minutes comes back on by itself
+    if(saved && saved.d){ apply(saved.d)
+      if(saved.on && saved.at && (Date.now()-saved.at) < TAPE_AUTO_HIDE_MS) showTape()
+      else if(saved.on) remember(saved.d,false) }
+  }catch(e){ console.warn('[tape] restore', e) } },0)
   // The bar rotates even before a matchup is loaded -- an OBS source that has
   // just been added shows a live sponsor strip rather than one dead word.
   if(sponGen === 0) startSponsorRotator(activeSponsor())
