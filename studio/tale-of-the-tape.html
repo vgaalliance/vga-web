@@ -358,7 +358,26 @@ canvas{position:fixed;top:0;left:0;pointer-events:none;}
      from it. The rank box names its division (HW RANK) so it is never read as P4P. */
   /* flex + max-content, never inline-flex: an inline strip sat BESIDE a short name instead of under it */
   #namePlateRight .pstrip{margin-left:auto;}
-  .pstrip{display:flex; width:max-content; height:60px; background:#15111c; margin-top:0; box-shadow:0 4px 14px rgba(0,0,0,.4); color:#f3f1fa;}
+  /* The dark is on each BOX, not the bar, and the shadow is a drop-shadow: the strip builds in
+     box by box, and a bar-wide background would be there before its boxes are. */
+  .pstrip{display:flex; width:max-content; height:60px; margin-top:0; filter:drop-shadow(0 4px 10px rgba(0,0,0,.4)); color:#f3f1fa;}
+  .pcell{background:#15111c;}
+  /* IN AND OUT, piece by piece like the fight clock (Castle, 2026-12-12). The slab wipes out
+     from the outer edge, then the boxes flip down one at a time, outer box first. Out is the
+     same thing backwards and faster. Delays per box are set in __plateIn / __plateOut. */
+  @keyframes plNameL{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+  @keyframes plNameR{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+  @keyframes plNameLOut{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 100% 0 0)}}
+  @keyframes plNameROut{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+  @keyframes plCell{from{opacity:0; transform:perspective(500px) rotateX(-90deg)}to{opacity:1; transform:none}}
+  @keyframes plCellOut{from{opacity:1; transform:none}to{opacity:0; transform:perspective(500px) rotateX(-90deg)}}
+  .pcell{transform-origin:50% 0;}
+  .plate-in #nameLeft{animation:plNameL .5s cubic-bezier(.16,.8,.3,1) .45s both;}
+  .plate-in #nameRight{animation:plNameR .5s cubic-bezier(.16,.8,.3,1) .45s both;}
+  .plate-in .pcell{animation:plCell .34s cubic-bezier(.16,.8,.3,1) both;}
+  .plate-out #nameLeft{animation:plNameLOut .26s cubic-bezier(.5,0,.85,.45) .2s both;}
+  .plate-out #nameRight{animation:plNameROut .26s cubic-bezier(.5,0,.85,.45) .2s both;}
+  .plate-out .pcell{animation:plCellOut .18s cubic-bezier(.5,0,.85,.45) both;}
   #namePlateRight .pstrip{flex-direction:row-reverse;}
   .pcell{display:flex; flex-direction:column; justify-content:center; align-items:center; padding:0 16px; white-space:nowrap;
     border-left:1px solid hsla(265,20%,45%,.35);}
@@ -804,6 +823,7 @@ function playTape(){
   statRows.forEach(r=>{ r.style.transition='none'; r.style.opacity='0'; r.style.transform='translateY(-14px)'; });
 
   if(window.__playWraps) window.__playWraps();
+  if(window.__plateIn) window.__plateIn();
 
   // A FORCED REFLOW, NOT A DOUBLE requestAnimationFrame.
   //
@@ -881,6 +901,7 @@ function hideTape(){
   if (window.__tapeReport) window.__tapeReport(false);
   const wrapL = document.getElementById('fighterWrapLeft');
   const wrapR = document.getElementById('fighterWrapRight');
+  if(window.__plateOut) window.__plateOut();
 
   // statRows is a NodeList, which has forEach but NOT filter.
   const live = [...statRows].filter(r => r.style.display !== 'none');
@@ -3118,7 +3139,8 @@ function plateDraw(){
     if(!blank(gfl)) h+=c('gfl','GFL',gfl)
     if(!blank(gym)) h+=c('gym','GYM',gym)
     if(!blank(odds)) h+=c('odds','ODDS',odds)
-    if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h }
+    if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h
+      if(el.parentElement.classList.contains('plate-in')) el.querySelectorAll('.pcell').forEach(c=>{ c.style.animation='none' }) }
     el.style.display = h ? '' : 'none'
   }
 }
@@ -3128,6 +3150,21 @@ try{ plateDraw()
   for(const id of ['weightLeft','weightRight']){ const e=document.getElementById(id); if(e) mo.observe(e,{subtree:true,childList:true,characterData:true}) }
   for(const id of ['flagRowLeft','flagRowRight']){ const e=document.getElementById(id); if(e) mo.observe(e,{subtree:true,attributes:true,attributeFilter:['style','src']}) }
 }catch(e){ console.warn('[tape] strip', e) }
+// The name plates' build. In: slab at .45s, then each box 70ms after the last, outer box first.
+// Out: inner box first, 40ms apart, the slab last. The class is taken off and put back across a
+// forced reflow so a replay restarts the animation instead of sitting on its finished frame.
+window.__plateIn = function(){
+  for(const S of ['Left','Right']){ const p=document.getElementById('namePlate'+S); if(!p) continue
+    p.classList.remove('plate-in','plate-out')
+    p.querySelectorAll('.pcell').forEach((c,i)=>{ c.style.animation=''; c.style.animationDelay=(0.72+i*0.07)+'s' })
+    void p.offsetWidth; p.classList.add('plate-in') }
+}
+window.__plateOut = function(){
+  for(const S of ['Left','Right']){ const p=document.getElementById('namePlate'+S); if(!p) continue
+    p.classList.remove('plate-in','plate-out')
+    const cs=[...p.querySelectorAll('.pcell')]; cs.forEach((c,i)=>{ c.style.animation=''; c.style.animationDelay=((cs.length-1-i)*0.04)+'s' })
+    void p.offsetWidth; p.classList.add('plate-out') }
+}
 // The stance / gym row. swapRowLoad() is given both pairs; the ones with something on file take
 // turns. Only the words move (out upward, in from below), never the row, so the panel's own
 // reveal is left alone. A gym name may wrap onto two lines (data-wrap); a stance never does.
