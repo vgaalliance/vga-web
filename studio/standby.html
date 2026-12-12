@@ -943,6 +943,19 @@
      tracking -- the old .16em at a readable size pushed the three stats apart
      far enough to break the row. */
   .ctastat .lbl{font-family:'Press Start 2P',monospace;font-size:24px;color:var(--hi);letter-spacing:.08em;margin-top:18px;}
+  /* PRISM OUTLINE: white letters, a colour edge running through the spectrum, and a
+     dark edge outside that so they stand off whatever loop is behind. Both edges
+     are copies of the words (data-t) drawn under them. */
+  #v-cta .pr{position:relative;z-index:0;display:inline-block;width:max-content;font-style:italic;background:none;color:#fff;
+    -webkit-text-fill-color:#fff;filter:none;text-shadow:none;}
+  #v-cta .pr::before,#v-cta .pr::after{content:attr(data-t);position:absolute;inset:-.2em;padding:.2em;z-index:-1;text-align:center;white-space:nowrap;
+    -webkit-text-stroke:.13em transparent;-webkit-text-fill-color:transparent;paint-order:stroke;stroke-linejoin:round;
+    background:linear-gradient(100deg,var(--pr,#00e5ff,#3f8cff 26%,#ff33cc 60%,#ffce54));-webkit-background-clip:text;background-clip:text;}
+  #v-cta .pr::before{z-index:-2;background:none;-webkit-text-stroke:.23em var(--pr-out,#1b0648);filter:drop-shadow(0 .06em .1em rgba(10,0,40,.55));}
+  :root[data-series="gfl"] #v-cta{--pr:#ffe08a,#ff9a3c 35%,#ff3c00 75%,#ff7a4a;--pr-out:#3a0a00;}
+  :root[data-series="ug"] #v-cta{--pr:#e6ff9e,#7cff5b 40%,#1fd6a0;--pr-out:#04250a;}
+  :root[data-series="cs"] #v-cta{--pr:#ffffff,#8fdbfa 35%,#2fa8dc 75%,#b9f0ff;--pr-out:#062a3e;}
+  #v-cta .ctasub{color:#f0e6ff;}
   /* coin toss — full CTA-styled moment: label · spin · HEADS/TAILS reveal · fade */
   #cointoss{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:26px;opacity:0;pointer-events:none;transition:opacity .55s;}
@@ -1695,10 +1708,10 @@
 
     <div class="view" id="v-cta">
       <div class="eyebrow">Virtual Global Alliance</div>
-      <div class="title">Step In The Ring</div>
+      <div class="title pr" data-t="Step In The Ring">Step In The Ring</div>
       <div class="ctarow">
-        <div><div class="ctalink">discord.gg/uba</div><div class="ctasub">Fight · Community · Live Drops</div></div>
-        <div><div class="ctalink sm">ubaesports.com</div><div class="ctasub">Rankings · Records · Everything</div></div>
+        <div><div class="ctalink pr" data-t="discord.gg/uba">discord.gg/uba</div><div class="ctasub">Fight · Community · Live Drops</div></div>
+        <div><div class="ctalink sm pr" data-t="ubaesports.com">ubaesports.com</div><div class="ctasub">Rankings · Records · Everything</div></div>
       </div>
       <div class="ctastats" id="ctaStats"></div>
     </div>
@@ -2783,10 +2796,10 @@ function renderCta(count){
   const floor=Math.max(0, Math.floor(count/50)*50)
   const gfl=document.documentElement.dataset.series==='gfl'
   document.getElementById('ctaStats').innerHTML=
-    `<div class="ctastat"><div class="num">${floor}+</div><div class="lbl">Registered Fighters</div></div>
-     <div class="ctastat"><div class="num">4</div><div class="lbl">Divisions</div></div>
-     ${gfl ? '<div class="ctastat"><div class="num">2</div><div class="lbl">GFL Nights a Week</div></div>'
-           : '<div class="ctastat"><div class="num">1</div><div class="lbl">Team League</div></div>'}`
+    `<div class="ctastat"><div class="num pr" data-t="${floor}+">${floor}+</div><div class="lbl">Registered Fighters</div></div>
+     <div class="ctastat"><div class="num pr" data-t="4">4</div><div class="lbl">Divisions</div></div>
+     ${gfl ? '<div class="ctastat"><div class="num pr" data-t="2">2</div><div class="lbl">GFL Nights a Week</div></div>'
+           : '<div class="ctastat"><div class="num pr" data-t="1">1</div><div class="lbl">Team League</div></div>'}`
 }
 // Which league an event belongs to, read off its name (the deck's leagueOf rule):
 // a contender night is a GFL event with a tag, so it reads GFL too.
