@@ -628,6 +628,32 @@
   .prow .pw{font-weight:700;font-size:26px;text-transform:uppercase;line-height:1.1;}
   .prow .pnote{font-family:'Barlow',sans-serif;font-weight:500;font-size:15px;color:var(--dim);}
   .prize-pitch{display:none;}
+  /* NO PRIZE TONIGHT -> TONIGHT'S BONUSES. The scene's default: it only shows a
+     giveaway while assets/prize.json exists (mountPrize). */
+  .bonus{display:none;}
+  #v-prize.bonuses .prize-wrap{display:none;}
+  #v-prize.bonuses .bonus{display:grid;gap:18px;margin-top:8px;}
+  #v-prize.bonuses .eyebrow{font:700 34px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:#22104a;
+    text-transform:uppercase;background:#f5f0ff;text-shadow:none;width:max-content;padding:7px 18px 8px;margin-bottom:12px;}
+  #v-prize.bonuses .title{font-size:104px;font-style:italic;color:#fff;width:max-content;margin-bottom:22px;
+    text-shadow:.035em 0 0 var(--pink),-.035em 0 0 var(--bn-cy),0 0 26px rgba(var(--pur-rgb),.6);}
+  #v-prize{--bn-cy:#00e5ff;--bn-bg:50,19,108;}
+  :root[data-series="gfl"] #v-prize,:root[data-series="cs"] #v-prize,:root[data-series="ug"] #v-prize{--bn-cy:var(--hi);--bn-bg:var(--deep-rgb);}
+  .bn{height:430px;padding:34px;display:grid;align-content:space-between;justify-items:start;
+    background:linear-gradient(80deg,rgba(var(--pur-rgb),.12),rgba(var(--pur-rgb),.4) 45%,rgba(255,255,255,.12)),rgba(var(--bn-bg),.93);
+    border-right:8px solid;border-image:linear-gradient(180deg,var(--bn-cy),var(--pur),var(--pink)) 1;
+    box-shadow:inset 0 1px rgba(255,255,255,.3),inset 0 -1px rgba(255,255,255,.14);}
+  .bn .bl{font-weight:900;font-size:42px;line-height:1.02;text-transform:uppercase;min-height:86px;}
+  .bn .bv{font-weight:900;font-style:italic;font-size:112px;line-height:.9;letter-spacing:-.02em;
+    text-shadow:.035em 0 0 var(--pink),-.035em 0 0 var(--bn-cy);}
+  .bn .bu{font-weight:900;font-size:44px;line-height:1;color:var(--bn-cy);}
+  .bn .bw{font-weight:700;font-size:36px;line-height:1.05;color:#f0e6ff;}
+  .bn.top{background:linear-gradient(170deg,#ffd262,#e08a26 55%,#b4561f);border-image:linear-gradient(180deg,#fff1c2,#ffce54,#f0932c) 1;}
+  .bn.top .bl{color:#2b1600;} .bn.top .bu,.bn.top .bw{color:#fff;}
+  .bn.top .bv{font-size:150px;text-shadow:.03em .02em 0 #a8560c,0 6px 22px rgba(90,40,0,.45);}
+  .view.on .bn{animation:boutin .5s cubic-bezier(.16,1,.3,1) backwards;}
+  .view.on .bn:nth-child(1){animation-delay:.12s} .view.on .bn:nth-child(2){animation-delay:.22s}
+  .view.on .bn:nth-child(3){animation-delay:.32s} .view.on .bn:nth-child(4){animation-delay:.42s}
   /* A GAME is not a product. Its pictures are full-frame screenshots, not a
      cut-out, so they get the frame a cut-out must never have, and they turn
      with a fade rather than a cut. The game's own header art is its logo, and
@@ -1519,6 +1545,7 @@
           <div class="prize-awards" id="prizeAwards"></div>
         </div>
       </div>
+      <div class="bonus" id="bonusRow"></div>
     </div>
 
 
@@ -2323,6 +2350,8 @@ async function mountPoster(){
 }
 
 // ── THE PRIZE SCENE ──────────────────────────────────────────────────────
+// NO prize.json = no giveaway, and the scene shows the fight-night bonuses
+// instead (assets/bonuses.json). Add prize.json only when there is a real prize.
 // Everything about it is in assets/prize.json, because a giveaway changes per
 // partner and per night and nobody should be editing a broadcast graphic to
 // say "three" instead of "two".
@@ -2331,6 +2360,41 @@ async function mountPoster(){
 //   images                   the product from more than one angle, turning
 //   awards[{n,who,note}]     what you have to do to win one
 let prizeList = [], prizeAt = 0, prizeTimer = null
+
+// What a night's bonuses pay. bonuses.json holds the usual amounts per league,
+// plus one `night` with its own numbers that stops counting by itself at `until`,
+// so a one-night raise can never leak onto the next card. These are the words on
+// air only: the panel's Results tab is what pays.
+let BONUS = null
+function bonusFill(){
+  const series = document.documentElement.dataset.series
+  const lg = (series==='gfl' || series==='cs' || series==='ug') ? 'gfl' : 'uba'
+  const n = BONUS.night
+  const tonight = n && n.league===lg && Date.now() < Date.parse(n.until) ? n : null
+  const b = {...BONUS[lg], ...(tonight || {})}
+  $('prizeBrand').textContent = (tonight && tonight.event) || 'VGA · ' + lg.toUpperCase()
+  $('prizeTitle').textContent = 'Tonight’s bonuses'
+  const rows = [['Fight of the night', b.fotn, 'Each fighter gets it'], ['Performance of the night', b.potn, 'Up to two fighters'],
+    ['Knockout', b.ko, 'Every KO or TKO'], ['Win bonus', b.win, b.winNote || '']].filter(r => r[1] > 0)
+  const row = $('bonusRow'); row.innerHTML = ''
+  row.style.gridTemplateColumns = rows.map((r,i) => i ? 'minmax(0,1fr)' : 'minmax(0,1.35fr)').join(' ')
+  rows.forEach((r,i) => {
+    const c = document.createElement('div'); c.className = 'bn' + (i ? '' : ' top')
+    ;[['bl',r[0]],['bv',Number(r[1]).toLocaleString('en-US')],['bu','VC'],['bw',r[2]]].forEach(([k,t]) => {
+      const e = document.createElement('span'); e.className = k; e.textContent = t; c.append(e) })
+    row.append(c)
+  })
+}
+async function mountBonuses(){
+  try{
+    const r = await fetch('assets/bonuses.json', {cache:'no-store'})
+    if(r.ok) BONUS = await r.json()
+  }catch(e){}
+  if(!BONUS) return   // nothing to show: the scene stays off, as it always did
+  bonusFill()
+  $('v-prize').classList.add('bonuses')
+  promoHas.prize = true; promoLayout()
+}
 async function mountPrize(){
   const shot = document.getElementById('prizeShot'); if(!shot) return
   let spec = null
@@ -2338,6 +2402,7 @@ async function mountPrize(){
     const r = await fetch(PRIZE_INDEX, {cache:'no-store'})
     if(r.ok) spec = await r.json()
   }catch(e){}
+  if(!spec) return mountBonuses()
   // A full web address is used as it is: a game's art comes straight from its
   // store page rather than being copied into this repo.
   const fix = n => /^(https?:|assets\/)/.test(n) ? n : 'assets/' + n
@@ -3389,7 +3454,7 @@ const hideAll=()=>document.querySelectorAll('.view').forEach(hideView)
 // absolutely positioned at wherever it was left.
 function showView(el){
   if(!el) return
-  if(el.id === 'v-prize') setTimeout(prizeCycle, 0)
+  if(el.id === 'v-prize'){ if(BONUS) bonusFill(); else setTimeout(prizeCycle, 0) }
   if(el.id === 'v-cshome') setTimeout(ladFit, 0)
   if(el.id === 'v-gymwar') setTimeout(gwStart, 0)
   if(el.id === 'v-bets') setTimeout(bbStart, 0)
