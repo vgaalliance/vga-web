@@ -250,7 +250,11 @@ function load(d){
   d = d || {}
   const a = d.a || {}, b = d.b || {}
   $('nameA').textContent = a.name || 'TBA'; $('nameB').textContent = b.name || 'TBA'
-  $('nickA')._full = (a.nick || '').toUpperCase(); $('nickB')._full = (b.nick || '').toUpperCase()
+  // No nickname = nothing. The roster holds "none", "n/a" and, for many fighters, their own name
+  // typed again as the nickname; none of those is a nickname, so the line stays empty.
+  const nick = f => { const n = String(f.nick || '').trim(), k = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    return (!k(n) || k(n) === k(f.name) || /^(none|na|null|nil|no|nonickname|nothing|tbd|tba|idk|x)$/.test(k(n))) ? '' : n.toUpperCase() }
+  $('nickA')._full = nick(a); $('nickB')._full = nick(b)
   $('nickA')._n = $('nickB')._n = -1; $('nickA').textContent = $('nickB').textContent = ''
   setPhoto($('imgA'), a.photo, BLANK.a); setPhoto($('imgB'), b.photo, BLANK.b)
   $('tagL').textContent = d.left || 'NEXT UP'; $('tagR').textContent = d.right || ''
