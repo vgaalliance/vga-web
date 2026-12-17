@@ -87,7 +87,7 @@ return {D,page,q} })();
 (()=>{
 { const p=new URLSearchParams(location.search); if(p.get('look')==='old'||p.get('card')==='old') return }
 const stage=$('stage'), root=document.documentElement
-const on=()=>!(root.dataset.series)
+const on=()=>!root.dataset.series||root.dataset.series==='gfl'   // UBA and GFL nights; Contender and Underground keep the old look
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 const key=n=>String(n||'').trim().toLowerCase()
 const OLD={ renderCard, renderChamps, renderFotm, renderNext, showView, hideView }
@@ -97,13 +97,15 @@ const PPL=new Map()
 async function people(names){
   const want=[...new Set(names.filter(Boolean))].filter(n=>!PPL.has(key(n)))
   if(want.length){
-    const { data, error }=await sb.from('fighter_cards').select('display_name,profile_photo_url,wins:headline_wins,losses:headline_losses,draws:headline_draws').in('display_name',want)
+    const { data, error }=await sb.from('fighter_cards').select('display_name,profile_photo_url,wins:headline_wins,losses:headline_losses,draws:headline_draws,am_wins,am_losses,am_draws').in('display_name',want)
     if(error) return            // asked again next time, never remembered as "nobody"
     want.forEach(n=>PPL.set(key(n),null)); (data||[]).forEach(f=>PPL.set(key(f.display_name),f))
   }
 }
 const who=n=>PPL.get(key(n))||null
-const recLine=n=>{ const f=who(n); if(!f) return ''; const t=(f.wins||0)+(f.losses||0)+(f.draws||0); return t ? recOf(f) : 'Debut' }
+// a GFL card shows the GFL record, a UBA card the pro one: two records, never merged
+const recLine=(n,gfl)=>{ const f=who(n); if(!f) return ''
+  const r=gfl?{wins:f.am_wins,losses:f.am_losses,draws:f.am_draws}:f, t=(r.wins||0)+(r.losses||0)+(r.draws||0); return t ? recOf(r) : 'Debut' }
 
 /* ── CUT-OUTS: photos come with different amounts of empty space round the
    fighter, so each is trimmed to the fighter once. A photo that cannot be read
@@ -157,7 +159,7 @@ const NEW={
 async renderCard(ev,bouts,filter,scored){
   OLD.renderCard(ev,bouts,filter,scored)          // heading, CUR and the results it keeps
   const my=NEW._c=(NEW._c||0)+1
-  const uba=lgOfName(ev.name)==='UBA'; $('v-card').classList.toggle('nc',uba)   // a GFL card keeps its own list
+  const lg=lgOfName(ev.name), uba=lg==='UBA'||lg==='GFL', gfl=lg==='GFL'; $('v-card').classList.toggle('nc',uba)   // an Underground card keeps its own list
   if(!uba){ $('cardTitle').style.cssText=''; return }
   const won=(ev.id&&WINS[ev.id])||{}
   let open=(bouts||[]).map(b=>{ const t=b.match_id&&won[b.match_id]; return t?{...b,winner_corner:t.w,method:t.w?t.m:null}:b }).filter(b=>b.fighter_a_name&&b.fighter_b_name)
@@ -176,7 +178,7 @@ async renderCard(ev,bouts,filter,scored){
       if(typeof b==='string') return `<div class="fks">${esc(cap(b))}</div>`
       const w=winOf(b), m=(w&&b.method)?METHOD(b.method):'', cls=c=>w?(w===c?' win':' lose'):'', big=b===lead
       const wc=b.off_record?'Off record':cap(b.weight_class), under=b.is_title_fight?(wc?wc+' title':(b.title_name||'Title fight')):wc
-      const side=(n,c,r)=>`<span class="fkn${r}${cls(c)}"><b>${esc(n)}</b><small>${esc(recLine(n))}</small></span>`
+      const side=(n,c,r)=>`<span class="fkn${r}${cls(c)}"><b>${esc(n)}</b><small>${esc(recLine(n,gfl))}</small></span>`
       const face=(n,c,r)=>`<span class="fkf${r}${cls(c)}"><img data-p="${esc(n)}" data-f="1" alt=""></span>`
       return `<div class="fkr${big?' m':''}${b.is_title_fight?' t':''}${w?' done':''}${scored&&b.match_id===scored&&w?' hit':''}">${face(b.fighter_a_name,'a','')}${side(b.fighter_a_name,'a','')}<span class="fkv"><b>${esc(m||'VS')}</b><small>${esc(under)}</small></span>${side(b.fighter_b_name,'b',' r')}${face(b.fighter_b_name,'b',' r')}</div>`
     }).join('')+'</div>'
