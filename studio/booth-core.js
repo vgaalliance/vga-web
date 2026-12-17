@@ -29,6 +29,9 @@
     { key: 'BLURAY',    label: 'BLURAY',    dir: 'assets/booth/skins/BLURAY/',    poses: 1, fit: { h: 560,  y: 230 } },   // a big head: kept above the desk, or the desk eats the mouth
     { key: 'KAZEKAGE',  label: 'KAZEKAGE',  dir: 'assets/booth/skins/KAZEKAGE/',  poses: 1, fit: { h: 820,  y: 260 } },
     { key: 'BINGLING',  label: 'BING LING', dir: 'assets/booth/skins/BINGLING/',  poses: 1, fit: { h: 620,  y: 190 } },   // a bust: it ends at the chest, so its bottom edge sits behind the desk
+    { key: 'JAYBOCKA',  label: 'JAYBOCKA',  dir: 'assets/booth/skins/JAYBOCKA/',  poses: 1, fit: { h: 782,  y: 213 } },   // the three fighters' own TOTF2 photos, cut at the waistband
+    { key: 'CUBE',      label: 'CUBE',      dir: 'assets/booth/skins/CUBE/',      poses: 1, fit: { h: 776,  y: 260 } },
+    { key: 'BOILEDONE', label: 'BOILED ONE', dir: 'assets/booth/skins/BOILEDONE/', poses: 1, fit: { h: 725,  y: 254 } },
   ]
   const skinOf = k => SKINS.find(s => s.key === k) || null
   // the pose actually drawn: never one the skin does not have
