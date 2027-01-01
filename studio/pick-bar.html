@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:wght@700;900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:ital,wght@0,700;0,900;1,900&family=Share+Tech+Mono&display=swap');
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 
   :root {
@@ -101,25 +101,34 @@
     97% { transform:translateX(-2px) skewX(.5deg); opacity:.95; }
   }
 
-  /* ═══ PICK CLOCK ═══ top middle, and only while a clock is running: the time, and which team has
-     still to choose. It replaced a box in the top right that sat there saying WAITING... 00:00. */
-  .pk{ position:absolute; top:0; left:50%; width:1040px; height:128px; z-index:200; display:grid; grid-template-columns:1fr 264px 1fr;
-    transform:translate(-50%,-150px); opacity:0; transition:transform .5s cubic-bezier(.16,1,.3,1), opacity .2s; font-family:'Barlow Condensed',sans-serif; color:#fff;
-    clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,26px 100%); background:linear-gradient(180deg,#4A2A8C,#2C145E); }
+  /* ═══ PICK CLOCK ═══ top middle, only while a clock runs. It is the fight clock's own bar (same height,
+     glass, split-colour names and edges), so the two read as one set: the time, and who still has to choose. */
+  .pk{ position:absolute; top:30px; left:50%; width:920px; height:66px; z-index:200; display:grid; grid-template-columns:10px 1fr 176px 1fr 10px;
+    transform:translate(-50%,-130px); opacity:0; transition:transform .5s cubic-bezier(.16,1,.3,1), opacity .2s; font-family:'Barlow Condensed',sans-serif; color:#fff; }
   .pk.on{ transform:translate(-50%,0); opacity:1; }
-  .pk-s{ display:flex; flex-direction:column; justify-content:center; min-width:0; padding-bottom:10px; transition:background .3s; }
-  .pk-s.l{ align-items:flex-start; padding-left:52px; box-shadow:inset 0 8px 0 var(--ca,#CC66FF); } .pk-s.r{ align-items:flex-end; padding-right:52px; box-shadow:inset 0 8px 0 var(--cb,#FF66CC); }
-  .pk-s b{ font-size:50px; line-height:1; font-weight:900; font-style:italic; text-transform:uppercase; white-space:nowrap; }
-  .pk-s span{ font-size:25px; line-height:1.15; font-weight:800; letter-spacing:.08em; color:#E3D2FF; white-space:nowrap; }
-  .pk-s.in{ background:rgba(20,6,52,.5); } .pk-s.in b{ opacity:.6; } .pk-s.in span{ color:#7CF0B4; }
-  .pk:not(.up) .pk-s:not(.in) span::after{ content:'...'; display:inline-block; overflow:hidden; vertical-align:bottom; width:0; animation:pkDots 1.4s steps(4,end) infinite; }
-  @keyframes pkDots{ to{ width:1.1em } }
-  .pk-m{ display:flex; flex-direction:column; align-items:center; justify-content:center; background:#1A0A3C; padding-bottom:10px; }
-  .pk-m i{ font-style:normal; font-size:21px; line-height:1; font-weight:800; letter-spacing:.1em; color:#FFD76A; }
-  .pk-m strong{ font-size:82px; line-height:.95; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.01em; }
-  .pk-bar{ position:absolute; left:0; right:0; bottom:0; height:10px; background:#140630; } .pk-bar u{ display:block; height:100%; margin:0 auto; background:#FFD76A; }
-  .pk.hot .pk-m{ background:#B3122F; } .pk.hot .pk-m i{ color:#fff; } .pk.hot .pk-bar u{ background:#FF4D67; }
-  .pk.hot:not(.up) .pk-m strong{ animation:pkTick 1s ease-out infinite; } @keyframes pkTick{ 0%{ transform:scale(1.12) } 40%,100%{ transform:none } }
+  .pk::before, .pk::after{ content:''; background:linear-gradient(90deg,#00e5ff 0%,#00e5ff 12%,#fff 50%,#ff33cc 88%,#ff33cc 100%); } .pk::before{ order:-1; } .pk::after{ order:9; }
+  .pk-s{ display:flex; align-items:center; justify-content:space-between; gap:14px; min-width:0; padding:0 18px; border-top:1px solid rgba(255,255,255,.26);
+    background:linear-gradient(100deg,rgba(255,255,255,.14),rgba(155,48,255,.30) 60%,rgba(0,229,255,.12)),rgba(20,6,48,.72); }
+  .pk-s.r{ flex-direction:row-reverse; }
+  .pk-s b{ font-size:38px; line-height:1; font-weight:900; font-style:italic; text-transform:uppercase; white-space:nowrap; text-shadow:2px 0 0 rgba(255,51,204,.85),-2px 0 0 rgba(0,229,255,.8); }
+  .pk-s span{ font-family:'Press Start 2P',monospace; font-size:11px; letter-spacing:.06em; color:#E3D2FF; white-space:nowrap; animation:pkPulse 1.4s ease-in-out infinite; }
+  @keyframes pkPulse{ 50%{ opacity:.7; } }
+  .pk-s.in span{ color:#7CF0B4; animation:none; } .pk.up .pk-s:not(.in) span{ color:#FF8DA0; animation:none; }
+  .pk-m{ position:relative; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#280C5A,#160434); border-top:1px solid rgba(255,255,255,.26); }
+  .pk-m strong{ font-family:'Share Tech Mono',monospace; font-size:48px; line-height:1; font-weight:400; text-shadow:2px 0 0 rgba(255,51,204,.75),-2px 0 0 rgba(0,229,255,.7),0 0 18px rgba(155,48,255,.6); }
+  .pk-bar{ position:absolute; left:0; right:0; bottom:-5px; height:5px; background:#140630; } .pk-bar u{ display:block; height:100%; margin:0 auto; background:linear-gradient(90deg,#00e5ff,#fff 50%,#ff33cc); }
+  .pk.hot .pk-m{ background:linear-gradient(180deg,#C21A3A,#8A0E28); }
+
+  /* ═══ WINTER CUP SNOW ═══ the room exactly as it always looks, with snow on it: a bank lying on the
+     fighter picker and on the pick clock, and flakes falling in front of the boxes. Nothing recoloured. */
+  .snow-bank,.snow-fall{ display:none; pointer-events:none; }
+  body.wc .snow-bank{ display:block; position:absolute; filter:drop-shadow(0 2px 2px rgba(20,4,50,.6)); }
+  .bank-bar{ left:0; right:0; bottom:calc(var(--BAR) - 9px); height:30px; z-index:60; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 30' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 30L0 15C48 15 48 17 97 17C146 17 146 11 196 11C248 11 248 17 301 17C333 17 333 6 365 6C417 6 417 11 470 11C501 11 501 5 533 5C581 5 581 8 630 8C659 8 659 5 688 5C742 5 742 16 796 16C818 16 818 13 841 13C886 13 886 11 931 11C961 11 961 13 991 13C1011 13 1011 17 1032 17C1085 17 1085 5 1139 5C1162 5 1162 4 1186 4C1218 4 1218 7 1250 7C1271 7 1271 16 1293 16C1342 16 1342 9 1392 9C1440 9 1440 13 1488 13C1520 13 1520 12 1553 12C1587 12 1587 14 1622 14C1660 14 1660 11 1699 11C1719 11 1719 14 1739 14C1764 14 1764 11 1789 11C1826 11 1826 10 1864 10C1892 10 1892 17 1920 17L1920 30Q1440 25 960 30T0 30Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; }
+  .bank-pk{ left:0; right:0; top:-11px; height:13px; z-index:3; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 920 13' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 13L0 6C25 6 25 7 50 7C86 7 86 4 122 4C156 4 156 6 191 6C229 6 229 2 267 2C291 2 291 6 315 6C341 6 341 5 368 5C394 5 394 8 421 8C459 8 459 5 498 5C522 5 522 2 546 2C566 2 566 3 586 3C619 3 619 2 652 2C702 2 702 5 752 5C797 5 797 5 842 5C866 5 866 6 891 6C905 6 905 8 920 8L920 13Q690 8 460 13T0 13Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; }
+  body.wc .snow-fall{ display:block; position:absolute; overflow:hidden; }
+  .fall-bar{ left:0; right:0; bottom:0; height:var(--BAR); z-index:55; --fall:285px; } .fall-pk{ inset:0; z-index:2; --fall:84px; }
+  .snow-fall i{ position:absolute; top:-10px; width:var(--s); height:var(--s); border-radius:50%; background:#fff; opacity:.9; animation:snowFall var(--t) linear var(--d) infinite; }
+  @keyframes snowFall{ to{ transform:translate(var(--x),var(--fall)); } }
 
   /* ═══ BAR ═══ */
   .bar {
@@ -292,25 +301,11 @@
     border-top-color:rgba(204,102,255,.6);
     box-shadow: 0 0 18px rgba(155,48,255,.35), inset 0 0 12px rgba(100,0,180,.3);
   }
+  /* the clock's letters: white, split cyan / pink. It was gradient text whose black shadow painted over
+     the letters themselves, so every name came out black on black. */
   .c-name.has-name input {
-    color: transparent;
-    background: linear-gradient(
-      90deg,
-      #cc66ff 0%,
-      #ff33cc 20%,
-      #ffffff 35%,
-      #cc66ff 50%,
-      #9b30ff 65%,
-      #ff33cc 80%,
-      #cc66ff 100%
-    );
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: nameSweep 9s ease-in-out infinite;
-    letter-spacing:.05em;
-    filter: drop-shadow(0 0 6px rgba(204,102,255,.8));
+    color:#fff; letter-spacing:.03em; font-style:italic; font-size:29px;
+    text-shadow:2px 0 0 rgba(255,51,204,.85),-2px 0 0 rgba(0,229,255,.8);
   }
 
   /* ═══ SIDEBARS ═══ */
@@ -469,10 +464,12 @@
 <!-- PICK CLOCK, top middle -->
 <div class="pk" id="pk">
   <div class="pk-s l" id="pkL"><b></b><span></span></div>
-  <div class="pk-m"><i id="pkT"></i><strong id="pkN"></strong></div>
+  <div class="pk-m"><strong id="pkN"></strong></div>
   <div class="pk-s r" id="pkR"><b></b><span></span></div>
   <div class="pk-bar"><u id="pkB"></u></div>
+  <div class="snow-bank bank-pk"></div><div class="snow-fall fall-pk"><i style="left:87%;--s:4px;--t:5.3s;--d:-2.5s;--x:-30px"></i><i style="left:53%;--s:3px;--t:4.5s;--d:-5.7s;--x:-30px"></i><i style="left:8%;--s:5px;--t:7.2s;--d:-1.4s;--x:5px"></i><i style="left:25%;--s:5px;--t:6.0s;--d:-7.9s;--x:19px"></i><i style="left:17%;--s:5px;--t:6.6s;--d:-0.9s;--x:-4px"></i><i style="left:28%;--s:3px;--t:5.1s;--d:-7.8s;--x:21px"></i><i style="left:76%;--s:4px;--t:8.0s;--d:-0.2s;--x:-19px"></i><i style="left:51%;--s:6px;--t:6.6s;--d:-0.8s;--x:-21px"></i><i style="left:28%;--s:5px;--t:5.0s;--d:-6.2s;--x:-9px"></i><i style="left:38%;--s:5px;--t:4.3s;--d:-0.7s;--x:7px"></i><i style="left:82%;--s:4px;--t:4.1s;--d:-2.9s;--x:9px"></i><i style="left:59%;--s:4px;--t:7.8s;--d:-3.9s;--x:6px"></i><i style="left:18%;--s:5px;--t:4.7s;--d:-1.2s;--x:28px"></i><i style="left:30%;--s:6px;--t:5.0s;--d:-1.5s;--x:17px"></i></div>
 </div>
+<div class="snow-bank bank-bar"></div><div class="snow-fall fall-bar"><i style="left:81%;--s:6px;--t:8.4s;--d:-13.3s;--x:26px"></i><i style="left:62%;--s:6px;--t:7.5s;--d:-0.7s;--x:-24px"></i><i style="left:5%;--s:6px;--t:13.7s;--d:-3.3s;--x:15px"></i><i style="left:51%;--s:4px;--t:9.9s;--d:-12.7s;--x:1px"></i><i style="left:38%;--s:6px;--t:8.2s;--d:-10.1s;--x:-26px"></i><i style="left:17%;--s:4px;--t:10.4s;--d:-9.1s;--x:9px"></i><i style="left:79%;--s:3px;--t:9.0s;--d:-12.8s;--x:-17px"></i><i style="left:96%;--s:3px;--t:7.5s;--d:-5.8s;--x:-15px"></i><i style="left:8%;--s:3px;--t:8.2s;--d:-5.2s;--x:6px"></i><i style="left:17%;--s:3px;--t:9.5s;--d:-12.5s;--x:-9px"></i><i style="left:85%;--s:6px;--t:11.1s;--d:-2.0s;--x:-28px"></i><i style="left:3%;--s:5px;--t:13.4s;--d:-9.8s;--x:-28px"></i><i style="left:3%;--s:6px;--t:11.5s;--d:-6.8s;--x:16px"></i><i style="left:40%;--s:4px;--t:8.0s;--d:-1.0s;--x:-2px"></i><i style="left:70%;--s:4px;--t:12.2s;--d:-12.6s;--x:17px"></i><i style="left:95%;--s:4px;--t:12.6s;--d:-12.8s;--x:-8px"></i><i style="left:11%;--s:5px;--t:13.3s;--d:-12.2s;--x:-4px"></i><i style="left:4%;--s:5px;--t:11.0s;--d:-8.7s;--x:-6px"></i><i style="left:49%;--s:6px;--t:7.1s;--d:-1.0s;--x:-25px"></i><i style="left:82%;--s:3px;--t:14.0s;--d:-12.3s;--x:16px"></i><i style="left:43%;--s:5px;--t:13.5s;--d:-9.7s;--x:-1px"></i><i style="left:57%;--s:5px;--t:12.9s;--d:-1.2s;--x:18px"></i><i style="left:66%;--s:3px;--t:9.2s;--d:-1.2s;--x:-29px"></i><i style="left:30%;--s:3px;--t:10.5s;--d:-8.6s;--x:28px"></i><i style="left:63%;--s:4px;--t:13.3s;--d:-5.2s;--x:-21px"></i><i style="left:87%;--s:6px;--t:8.4s;--d:-2.4s;--x:27px"></i><i style="left:44%;--s:5px;--t:10.5s;--d:-3.4s;--x:-5px"></i><i style="left:86%;--s:4px;--t:8.4s;--d:-6.0s;--x:21px"></i><i style="left:97%;--s:4px;--t:13.2s;--d:-5.4s;--x:7px"></i><i style="left:41%;--s:4px;--t:8.0s;--d:-7.0s;--x:23px"></i><i style="left:6%;--s:3px;--t:13.7s;--d:-3.9s;--x:-20px"></i><i style="left:15%;--s:5px;--t:10.3s;--d:-13.0s;--x:23px"></i><i style="left:53%;--s:5px;--t:11.4s;--d:-6.9s;--x:-10px"></i><i style="left:92%;--s:6px;--t:10.2s;--d:-1.0s;--x:-28px"></i><i style="left:36%;--s:6px;--t:7.3s;--d:-9.9s;--x:6px"></i><i style="left:46%;--s:4px;--t:11.5s;--d:-7.9s;--x:11px"></i><i style="left:18%;--s:5px;--t:10.2s;--d:-0.3s;--x:23px"></i><i style="left:35%;--s:4px;--t:12.5s;--d:-11.2s;--x:10px"></i><i style="left:15%;--s:5px;--t:7.8s;--d:-7.5s;--x:10px"></i><i style="left:48%;--s:3px;--t:11.8s;--d:-2.8s;--x:0px"></i><i style="left:33%;--s:4px;--t:12.0s;--d:-10.6s;--x:4px"></i><i style="left:92%;--s:3px;--t:8.3s;--d:-3.8s;--x:-8px"></i><i style="left:70%;--s:6px;--t:10.5s;--d:-14.0s;--x:-20px"></i><i style="left:51%;--s:4px;--t:7.6s;--d:-13.1s;--x:16px"></i><i style="left:50%;--s:4px;--t:10.2s;--d:-2.8s;--x:26px"></i><i style="left:1%;--s:5px;--t:10.9s;--d:-9.1s;--x:2px"></i><i style="left:44%;--s:5px;--t:9.3s;--d:-13.8s;--x:-24px"></i><i style="left:93%;--s:3px;--t:8.5s;--d:-12.6s;--x:-25px"></i><i style="left:40%;--s:6px;--t:13.8s;--d:-13.1s;--x:-14px"></i><i style="left:92%;--s:3px;--t:9.4s;--d:-1.2s;--x:-2px"></i><i style="left:44%;--s:6px;--t:9.9s;--d:-3.9s;--x:28px"></i><i style="left:4%;--s:4px;--t:12.7s;--d:-0.9s;--x:21px"></i><i style="left:5%;--s:4px;--t:10.7s;--d:-9.6s;--x:28px"></i><i style="left:18%;--s:5px;--t:8.0s;--d:-7.2s;--x:16px"></i></div>
 
 <!-- BAR -->
 <div class="bar">
@@ -857,7 +854,7 @@ arcadeLoop();
   /* TEAM WON — light all 3 boxes gold, overriding any "used" greying from earlier bouts */
   .card.team-won{ box-shadow: inset 0 0 54px rgba(255,206,0,.5), 0 0 42px rgba(255,206,0,.85); filter:none !important; }
   .card.team-won .portrait{ box-shadow: inset 0 0 0 3px #ffce00; }
-  .card.team-won .c-name input{ -webkit-text-fill-color:#ffd740; color:#ffd740; text-decoration:none !important; opacity:1 !important; }
+  .card.team-won .c-name input{ color:#ffd740; text-decoration:none !important; opacity:1 !important; }
 
   /* ── fighter portrait, fed by the photo pipeline ──
      Sits under the sel-overlay / arcade canvas so the pick FX still play on
@@ -873,26 +870,8 @@ arcadeLoop();
   .side.right .p-photo.sil{ -webkit-mask-image:url('assets/avatar-blank-right.png'); mask-image:url('assets/avatar-blank-right.png'); }
   .portrait.has-fighter .p-empty{ display:none; }
 
-  /* WINTER CUP: the same room in the cup's frost: brighter violet, white and gold, each side in its team's colour */
-  body.wc{ --pur:#8E76FF; --hi:#CDBEFF; --pink:#FFD76A; --bg:#2A1C6B; }
-  body.wc .bo-tag, body.wc .status{ color:#E6DEFF; }
-  body.wc .bar{ background:linear-gradient(180deg,#4A36A6,#2A1C6B); }
-  body.wc .card{ background:rgba(60,42,150,.5); }
-  body.wc .portrait{ background:radial-gradient(90% 80% at 50% 20%,#A997FF,#5A45BE 70%,#3B2A93); }
-  body.wc .p-photo.sil{ background:rgba(30,18,90,.7); }
-  body.wc .side.left .c-acc{ background:var(--ca) !important; animation:none; }
-  body.wc .side.right .c-acc{ background:var(--cb) !important; animation:none; }
-  body.wc .c-name, body.wc .c-name.has-name{ background:linear-gradient(180deg,#F4F0FF,#CFC4FF); border-top:0; box-shadow:none; }
-  body.wc .c-name.has-name input{ animation:none; background:none; color:#22175E; -webkit-text-fill-color:#22175E; filter:none; text-shadow:none; }
-  body.wc .card.team-won .c-name{ background:linear-gradient(180deg,#FFF1C4,#FFD76A); }
-  body.wc .card.team-won .c-name input{ -webkit-text-fill-color:#22175E; }
-  body.wc .sidebar{ background:#2A1C6B; } body.wc .sb-year{ display:none; }
-  body.wc .sb-text{ color:#FFD76A; text-shadow:none; animation:none; white-space:nowrap; }
-  body.wc .sb-team, body.wc .vs-team{ text-shadow:0 2px 0 rgba(20,10,60,.6); animation:none; }
-  body.wc #teamLbl, body.wc #vsTeamL{ color:var(--ca); } body.wc #teamLblR, body.wc #vsTeamR{ color:var(--cb); }
-  body.wc .vs-team{ font-size:30px; }
-  body.wc .pip.lp{ border-color:var(--ca); color:var(--ca); } body.wc .pip.lp.on{ background:var(--ca); }
-  body.wc .pip.rp{ border-color:var(--cb); color:var(--cb); } body.wc .pip.rp.on{ background:var(--cb); }
+  /* WINTER CUP: only the words change (and the snow, above) */
+  body.wc .sb-year{ display:none; } body.wc .sb-text{ white-space:nowrap; }
   body.wc.sudden .pip:not(#l1):not(#r1){ display:none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -958,10 +937,9 @@ arcadeLoop();
     $p('pkB').style.width=Math.min(100,Math.max(0,(PK.end-Date.now())/PK.all/10))+'%'
     el.classList.toggle('hot',s<=10); el.classList.toggle('up',up); if(up){ clearInterval(_cd); _cd=null }
     const inn={L:window.__pin.L!=null,R:window.__pin.R!=null}
-    $p('pkT').textContent = inn.L&&inn.R ? 'BOTH LOCKED IN' : up ? "TIME'S UP" : 'PICK YOUR FIGHTER'
     for(const k of ['L','R']){ const box=$p('pk'+k), b=box.firstElementChild, n=$p('vsTeam'+k).textContent
-      box.classList.toggle('in',inn[k]); box.lastElementChild.textContent = inn[k] ? '✓ LOCKED IN' : up ? 'NO PICK YET' : 'CHOOSING'
-      if(b.textContent!==n){ b.textContent=n; let z=50; b.style.fontSize=''; while(b.offsetWidth>320 && z>18) b.style.fontSize=(z-=2)+'px' } } }
+      box.classList.toggle('in',inn[k]); box.lastElementChild.textContent = inn[k] ? 'LOCKED IN' : up ? 'NO PICK' : 'PICKING'
+      if(b.textContent!==n){ b.textContent=n; let z=38; b.style.fontSize=''; while(b.offsetWidth>210 && z>16) b.style.fontSize=(z-=2)+'px' } } }
 
   _sb.channel('vga-overlay').on('broadcast',{event:'cmd'},({payload:c})=>{
     if(c.type!=='pickbar') return
