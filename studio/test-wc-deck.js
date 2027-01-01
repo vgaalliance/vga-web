@@ -61,4 +61,21 @@ eq([K.boxes.A1.a.state,K.boxes.A1.b.state,K.boxes.A1.b.score],['lost','won',3],'
 eq([K.boxes.AW.a.name,K.boxes.AL.a.name],['BSC','VBMA'],'the winner goes one way and the loser the other')
 eq(K.links.filter(l=>l.color).map(l=>[l.to,l.lose,l.row,l.color]),[['AL',true,0,W.COLORS.vbma],['AW',false,1,W.COLORS.bsc]],'only those two roads light, each from its own team row')
 eq(K.champion,'UBA','the champion')
+// the schedule screen
+const mt=(id,slot,seq,at,a,b,x={})=>({...row(id,a,b,x),slot,seq,starts_at:at})
+const S1=[mt('A1',0,1,'2027-01-01T23:00:00Z','vbma','bsc'),mt('A2',0,2,'2027-01-02T00:00:00Z','vcl','gfl'),mt('B2',1,2,'2027-01-02T23:00:00Z','rsvr','influencer'),mt('B1',1,1,'2027-01-03T00:00:00Z','uba','cca'),
+  mt('AL',2,1,'2027-01-08T23:00:00Z',null,null,{a_from:'L:A1',b_from:'L:A2'}),mt('AW',2,2,'2027-01-08T23:00:00Z',null,null,{a_from:'W:A1',b_from:'W:A2'})]
+const ln=(m,t,n,slot,role='starter')=>({match_id:m,team_id:t,fighter_name:n,slot,role})
+let w1=W.week(S1,[ln('A1','vbma','Ronin',2),ln('A1','vbma','Kev',1),ln('A1','bsc','Rigid',1),ln('A1','bsc','Sassy',1,'backup'),ln('A2','vcl','Nekota',1)])
+eq([w1.title,w1.nights.map(x=>x.matches.map(y=>y.id))],['Week 1',[['A1','A2'],['B2','B1']]],'two nights in the order they start, a 7 PM ET match still on its own night')
+eq(w1.nights[0].matches[0].fighters,[['Kev','Ronin'],['Rigid']],'starters in slot order, never a backup')
+eq(w1.nights[0].matches[1].fighters,null,'one lineup alone is never shown')
+eq(w1.nights[0].matches.map(y=>y.follows),[false,false],'different times are both said')
+const dn=S1.map(x=>x.slot<2?{...x,status:'done',winner:x.team_a,score_a:3,score_b:0}:x)
+let w2=W.week(dn,[])
+eq([w2.title,w2.nights[0].matches.map(y=>y.follows)],['Week 2',[false,true]],'every result in: next week, and a shared start time is said once')
+eq(W.week(dn.slice(0,4),[]).title,'Week 1','nothing left to play stays on the last week')
+// the rosters screen
+let ro=W.rosters([{team_id:'uba',team_name:'UBA',grp:'B',fighter_name:'Excel'},{team_id:'vbma',team_name:'VBMA',grp:'A',fighter_name:'Zed',backup:false},{team_id:'vbma',team_name:'VBMA',grp:'A',fighter_name:'Ace',backup:true}])
+eq([ro.map(t=>t.id),ro[0].people.map(p=>p.name)],[['vbma','uba'],['Zed','Ace']],'group A first, backups after fighters')
 console.log(bad?`${bad} of ${n} FAILED`:`all ${n} passed`); process.exit(bad?1:0)

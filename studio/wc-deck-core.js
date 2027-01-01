@@ -64,5 +64,24 @@
       l.row = t < 0 ? null : t; l.color = t < 0 ? null : [f.a, f.b][t].color }
     const f = boxes.FINAL, champ = f && f.done ? [f.a, f.b].find(x => x.state==='won') : null
     return { boxes, links, champion: champ ? champ.name : null } }
-  return { bracket, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
+  // THE SCHEDULE SCREEN: the first week with a match still to play (two nights), the last one once all are in.
+  // A match's three faces show only when both lineups are out, so neither team is given away alone.
+  const week = (rows, lineups) => { const wk = m => Math.floor(m.slot / 2), day = at => new Date(at).toLocaleDateString('en-CA', { timeZone:'America/New_York' })
+    const left = rows.filter(m => m.status!=='done').map(wk), w = left.length ? Math.min(...left) : Math.max(...rows.map(wk))
+    const mine = rows.filter(m => wk(m)===w).sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at) || x.seq - y.seq)
+    const K = bracket(rows), nights = []
+    for(const m of mine){ let n = nights.find(x => x.day===day(m.starts_at)); if(!n) nights.push(n = { day:day(m.starts_at), at:m.starts_at, matches:[] })
+      const who = k => lineups.filter(l => l.match_id===m.id && l.team_id===m['team_'+k] && l.role==='starter').sort((x, y) => x.slot - y.slot).map(l => l.fighter_name)
+      const a = m.team_a ? who('a') : [], b = m.team_b ? who('b') : []
+      n.matches.push({ ...K.boxes[m.id], sudden:!!m.sudden, fighters: a.length && b.length ? [a, b] : null }) }
+    // matches that share one start time are played in order, so only the first can carry the clock time
+    for(const n of nights) n.matches.forEach((m, i) => { m.follows = i > 0 && m.at===n.matches[i-1].at })
+    return { title: w===2 ? 'The Final 4' : 'Week ' + (w + 1), nights } }
+  // THE ROSTERS SCREEN: group A's four teams, then group B's; fighters first, backups last.
+  const rosters = rows => { const T = {}
+    for(const r of rows){ const t = T[r.team_id] = T[r.team_id] || { id:r.team_id, grp:r.grp || '', name:short(r.team_name), color:COLORS[r.team_id] || '#FFFFFF', people:[] }
+      t.people.push({ name:r.fighter_name, photo:r.photo_url || null, backup:!!r.backup }) }
+    return Object.values(T).map(t => ({ ...t, people:t.people.sort((x, y) => x.backup - y.backup || x.name.localeCompare(y.name)) }))
+      .sort((x, y) => x.grp.localeCompare(y.grp) || x.name.localeCompare(y.name)) }
+  return { bracket, week, rosters, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
 })
