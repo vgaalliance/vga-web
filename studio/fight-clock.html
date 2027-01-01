@@ -368,7 +368,14 @@ body.wc .wc-flakes{display:block;position:absolute;inset:0;z-index:7;overflow:hi
 @keyframes wcFall{to{transform:translate(var(--x),84px)}}
 body.wc .wc-snow{display:block;position:absolute;left:0;right:0;top:-10px;height:12px;z-index:9;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(40,12,90,.5));
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 12' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 12L0 7C22 7 22 3 44 3C68 3 68 2 93 2C107 2 107 8 121 8C136 8 136 5 151 5C164 5 164 8 178 8C196 8 196 2 215 2C230 2 230 6 244 6C269 6 269 2 294 2C314 2 314 2 333 2C362 2 362 6 392 6C406 6 406 8 419 8C434 8 434 3 450 3C464 3 464 8 477 8C502 8 502 2 526 2C545 2 545 2 564 2C594 2 594 3 623 3C644 3 644 6 665 6C682 6 682 8 698 8C714 8 714 8 729 8C750 8 750 8 772 8C790 8 790 2 807 2C837 2 837 3 867 3C884 3 884 2 900 2L900 12Q675 9 450 12T0 12Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
-body.wc .hud-root.xout .wc-flakes,body.wc .hud-root.xout .wc-snow{display:none}
+/* in and out WITH the bar, never popped on after it (Castle, 2027-01-01): the bank and the flakes are cut
+   to whatever is standing under them. Two steps, at the same moments and on the same curve as the pieces:
+   the name panels (37.7% a side), then the clock block. The way in is played backward, and the panels
+   sit at a different place in that queue, so it has its own times. Both end inside X_LEN. */
+@keyframes wcOut{0%,20.6%{clip-path:inset(-8px 0);animation-timing-function:cubic-bezier(.5,0,.85,.45)}50%,61.8%{clip-path:inset(-8px 37.7%);animation-timing-function:cubic-bezier(.5,0,.85,.45)}100%{clip-path:inset(-8px 50%)}}
+@keyframes wcIn{0%,29.4%{clip-path:inset(-8px 0);animation-timing-function:cubic-bezier(.5,0,.85,.45)}58.8%,61.8%{clip-path:inset(-8px 37.7%);animation-timing-function:cubic-bezier(.5,0,.85,.45)}100%{clip-path:inset(-8px 50%)}}
+body.wc .hud-root.xout .wc-snow,body.wc .hud-root.xout .wc-flakes{animation:wcOut .68s linear both}
+body.wc .hud-root.xin .wc-snow,body.wc .hud-root.xin .wc-flakes{animation-name:wcIn;animation-direction:reverse}
 
 /* corner colours live on the OUTER EDGES of the bar (the accents), plus
    UFC-style trunk reveals: side panels that extend out from behind the bar,
