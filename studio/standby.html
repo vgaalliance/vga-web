@@ -260,6 +260,33 @@
   .pow-foot{font-family:'Press Start 2P',monospace;font-size:9px;letter-spacing:.14em;
     color:var(--dim);margin-top:12px;}
 
+  /* ── WINTER CUP BRACKET ── 14 matches, left to right: openers, winners / losers, sudden death, semis,
+     the final. Drawn from wc_matches_public, which moves the teams itself when a result is entered. */
+  #v-cup .title{margin-bottom:14px;text-shadow:0 3px 0 rgba(28,16,84,.55);}
+  #v-cup .eyebrow{color:#35208F;text-shadow:none;}
+  #cupBoard{position:relative;width:1640px;height:792px;}
+  #cupBoard svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+  #cupBoard path{fill:none;stroke:rgba(205,190,255,.3);stroke-width:3;}
+  #cupBoard path.on{stroke-width:5;filter:drop-shadow(0 0 5px rgba(20,8,70,.7));stroke-dasharray:1200;animation:cupRoad 1.1s ease-out both;}
+  #cupBoard path.lose.on{stroke-width:3.5;opacity:.75;}
+  @keyframes cupRoad{from{stroke-dashoffset:1200}to{stroke-dashoffset:0}}
+  .cup-g{position:absolute;left:0;font-weight:900;font-size:30px;letter-spacing:.06em;color:#FFD76A;text-shadow:0 2px 0 rgba(28,16,84,.7);}
+  .cup-box{position:absolute;width:272px;box-shadow:0 8px 20px rgba(20,8,70,.45);}
+  .cup-h{display:flex;justify-content:space-between;align-items:center;height:30px;padding:0 10px;background:#4A34B4;color:#fff;
+    font-weight:800;font-size:19px;letter-spacing:.05em;white-space:nowrap;}
+  .cup-h i{font-style:normal;color:#D9CEFF;font-size:17px;}
+  .cup-r{display:flex;align-items:center;height:44px;border-top:2px solid #35208F;background:linear-gradient(180deg,#FBF9FF,#CFC4FF);
+    color:#22175E;font-weight:900;font-size:29px;letter-spacing:.02em;border-left:10px solid var(--tc,#7A66D6);padding:0 12px 0 11px;white-space:nowrap;}
+  .cup-r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .cup-r.open{background:rgba(74,54,166,.88);color:#D9CEFF;font-size:18px;font-weight:700;letter-spacing:.03em;}
+  .cup-r.lost{background:linear-gradient(180deg,#A79BD6,#8C7FC4);color:#3A2C7C;}
+  .cup-r.won b{color:#22175E;background:#FFD76A;} .cup-r b{min-width:34px;text-align:center;line-height:34px;}
+  .cup-r.new{animation:cupIn .7s cubic-bezier(.16,1,.3,1) .7s both;}
+  @keyframes cupIn{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+  .cup-box.final .cup-h{background:linear-gradient(180deg,#FFE9A6,#FFD76A);color:#22175E;} .cup-box.final .cup-h i{color:#4A34B4;}
+  .cup-champ{position:absolute;left:1368px;width:272px;text-align:center;font-weight:900;color:#FFD76A;font-size:54px;line-height:.95;text-shadow:0 3px 0 rgba(28,16,84,.7);}
+  .cup-champ small{display:block;font-size:24px;letter-spacing:.16em;color:#fff;}
+
   /* ── playoff bracket — the same six teams, drawn as the road ──────────
      Two bands (winners over losers), the play-in hanging off the left and the
      grand final off the right, both spanning the bands because they belong to
@@ -1477,6 +1504,13 @@
       <div class="beltlist" id="champContent"></div>
     </div>
 
+    <!-- the Winter Cup's bracket: who plays whom, who won, who went where -->
+    <div class="view" id="v-cup">
+      <div class="eyebrow">VGA · WINTER CUP 2</div>
+      <div class="title sm">The Bracket</div>
+      <div id="cupBoard"></div>
+    </div>
+
     <div class="view uba-skin" id="v-p4p">
       <div class="eyebrow">VGA · UBA</div>
       <div class="title sm">Pound For Pound</div>
@@ -1677,6 +1711,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="playoff-core.js"></script>
+<script src="wc-deck-core.js?v=1"></script>
 <script src="ladder-core.js"></script>
 <script src="../replay-link.js?v=4"></script>
 <script>
@@ -1747,6 +1782,8 @@ const VIEWS_PINNED = (() => { const q = new URLSearchParams(location.search)
 // views that actually have something in them. Listing empty screens would put
 // a blank panel on air every 15 seconds.
 const VIEWS_GFL=['card','gflrank','nextev','cta']
+// A Winter Cup night has no card and no ladder of its own: its bracket, then boards about the fighters.
+const VIEWS_WC=['cup','p4p','champs','cards','cta']
 const FUTURE=()=>new Date(Date.now()-6*3600e3).toISOString()
 
 async function loadAll(){
@@ -3454,7 +3491,7 @@ function show(view, league, exclude){
   hideAll()
   if(view==='off'||!view) return
   if(view==='auto'){
-    let list = league==='gfl' ? VIEWS_GFL : league==='uba' ? VIEWS_UBA : VIEWS
+    let list = league==='gfl' ? VIEWS_GFL : league==='uba' ? VIEWS_UBA : league==='wc' ? VIEWS_WC : VIEWS
     if(CSH.eventId && (document.documentElement.dataset.series==='cs' ? CSH.mode==='cs'
         : (league==='gfl' && CSH.mode==='gfl') || (league==='uba' && CSH.mode==='uba')))
       list=['cshome', ...list.filter(v=>v!=='card')]
@@ -3476,6 +3513,41 @@ function show(view, league, exclude){
     return }
   showView($('v-'+view))
 }
+
+/* ── WINTER CUP BRACKET ── read on load and every 15 seconds, so a result entered on the Tournament
+   tab moves the winner and the loser on a screen that is already up. A failed read keeps the last one. */
+const CUP_AT = { A1:[0,44], A2:[0,214], AW:[342,44], AL:[342,214], ASD:[684,129], B1:[0,452], B2:[0,622], BW:[342,452], BL:[342,622], BSD:[684,537],
+  SF1:[1026,129], SF2:[1026,537], FINAL:[1368,270], F3:[1368,537] }
+let cupWas = '', cupTeams = null
+function drawCup(rows){
+  const key = JSON.stringify(rows); if(key === cupWas) return
+  cupWas = key
+  const K = WCCORE.bracket(rows), W = 272
+  const day = at => new Date(at).toLocaleDateString('en-US', { timeZone:'America/New_York', weekday:'short', month:'short', day:'numeric' }).toUpperCase().replace(',', '')
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
+  const now = {}
+  const rowH = (b, k) => { const s = b[k], id = b.id + k; now[id] = s.id
+    // only a team that has just arrived slides in; the first draw is not a parade
+    const fresh = cupTeams && s.id && cupTeams[id] !== s.id
+    return `<div class="cup-r ${s.state}${fresh ? ' new' : ''}" ${s.color ? `style="--tc:${s.color}"` : ''}><span>${esc(s.name)}</span>${s.score == null ? '' : `<b>${s.score}</b>`}</div>` }
+  const boxes = Object.values(K.boxes).filter(b => CUP_AT[b.id]).map(b => { const [x, y] = CUP_AT[b.id]
+    return `<div class="cup-box${b.id === 'FINAL' ? ' final' : ''}" style="left:${x}px;top:${y}px"><div class="cup-h">${b.tag}<i>${b.done ? 'FINAL' : day(b.at)}</i></div>${rowH(b, 'a')}${rowH(b, 'b')}</div>` }).join('')
+  const mid = (y, i) => y + (i == null ? 76 : 54 + i * 46)
+  const roads = K.links.filter(l => CUP_AT[l.from] && CUP_AT[l.to]).sort((p, q) => !!p.color - !!q.color).map(l => {
+    const [fx, fy] = CUP_AT[l.from], [tx, ty] = CUP_AT[l.to], y1 = mid(fy, l.row), y2 = mid(ty, l.side === 'a' ? 0 : 1), x1 = fx + W
+    // the winners' road to the semis skips a column: it runs over the sudden-death box, never behind it
+    if(tx - fx > 400){ const over = fy + 68, sx = fx + 342
+      return `<path class="${l.color ? 'on' : ''}" ${l.color ? `style="stroke:${l.color}"` : ''} d="M${x1} ${y1}C${x1 + 36} ${y1} ${sx - 36} ${over} ${sx} ${over}L${sx + W} ${over}C${sx + W + 36} ${over} ${tx - 36} ${y2} ${tx} ${y2}"/>` }
+    return `<path class="${l.lose ? 'lose ' : ''}${l.color ? 'on' : ''}" ${l.color ? `style="stroke:${l.color}"` : ''} d="M${x1} ${y1}C${x1 + 46} ${y1} ${tx - 46} ${y2} ${tx} ${y2}"/>` }).join('')
+  $('cupBoard').innerHTML = `<svg viewBox="0 0 1640 792">${roads}</svg><div class="cup-g" style="top:0">GROUP A</div><div class="cup-g" style="top:408px">GROUP B</div>${boxes}`
+    + (K.champion ? `<div class="cup-champ" style="top:130px"><small>CHAMPIONS</small>${esc(K.champion)}</div>` : '')
+  cupTeams = now
+}
+async function loadCup(){
+  const { data, error } = await sb.from('wc_matches_public').select('*')
+  if(!error && data && data.length) drawCup(data)
+}
+loadCup(); setInterval(loadCup, 15000)
 
 /* ── schedule bar: fill + toggle (was the separate loading-bar file) ── */
 function barShow(on){
@@ -4409,6 +4481,7 @@ if(KIOSK.get('kiosk') === '1'){
       VIEWS = custom
       VIEWS_UBA.length = 0; VIEWS_UBA.push(...custom)
       VIEWS_GFL.length = 0; VIEWS_GFL.push(...custom)
+      VIEWS_WC.length = 0; VIEWS_WC.push(...custom)
     }
     show('auto', lg)
   })

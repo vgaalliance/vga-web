@@ -7,7 +7,7 @@
 <!-- THE SOLO FIGHT CLOCK, shared by UBA and GFL. Do not put this URL in a
      scene: use uba-fight-clock.html or gfl-fight-clock.html, which are thin
      doors that hand this page a league. Opened bare it dresses as UBA. -->
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:ital,wght@0,700;0,900;1,900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Bebas+Neue&family=Barlow+Condensed:ital,wght@0,700;0,900;1,900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
 
 /* ── GFL: fire on the REVEALS ─────────────────────────────────
@@ -356,6 +356,39 @@ body.prism .round-text{font-family:'Press Start 2P','Share Tech Mono',monospace 
 body.prism #fightTimer{color:#fff !important;text-shadow:2px 0 0 rgba(255,51,204,.75),-2px 0 0 rgba(0,229,255,.7),0 0 18px rgba(155,48,255,.6) !important}
 body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rgba(30,8,70,.76)) !important;border-top:1px solid rgba(255,255,255,.16)}
 
+/* ═══ WINTER CUP (2026-12-31) ═════════════════════════════════════════════════
+   A reskin and nothing else: the same bar, the same pieces and the same sizes as the UBA clock
+   (Castle: "just a reskin, not a whole new shape"). Frosted lavender panels with dark names, a violet
+   clock block, gold trim. Snow is CSS, a couple of dozen dots inside the name panels. */
+.wc-flakes{display:none}
+body.wc{
+  --c-key:142,118,255; --c-lit:236,230,255; --c-deep:110,84,235;
+  --c-panel:58,38,150; --c-ink:240,235,255;
+  --c-lit-solid:#FFD76A; --c-name:#22175E; --c-panel-solid:#3A2696; --c-rail:#6A55CE;
+}
+body.wc .hud-root{filter:drop-shadow(0 8px 22px rgba(20,8,70,.6))}
+body.wc .main-bar{background:transparent !important;border-color:transparent !important;box-shadow:none !important;clip-path:none !important;overflow:visible !important;backdrop-filter:none}
+body.wc .main-bar::before,body.wc #holoCanvas,body.wc #hudFlowers,body.wc .match-float,body.wc .format-float,body.wc .pip-strip{display:none !important}
+body.wc .fighter-slot{overflow:hidden;border:0 !important;
+  background:linear-gradient(180deg,#FBF9FF 0%,#DED5FF 55%,#B9A9FF 100%) !important;box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 rgba(90,68,200,.35)}
+body.wc .fighter-slot{z-index:auto !important}   /* so the names stand above the falling snow */
+body.wc .f-name{color:#22175E !important;animation:none !important;text-shadow:0 1px 0 rgba(255,255,255,.8) !important;position:relative;z-index:8}
+body.wc .bar-accent{width:10px;background:linear-gradient(180deg,#FFF1C0,#FFD76A 45%,#D99A2B) !important}
+body.wc .bar-centre{background:linear-gradient(180deg,#5B43CF,#35208F) !important;border:0 !important}
+body.wc .round-count-box{background:#FFD76A;border:0;width:118px}
+body.wc .round-count-box::before,body.wc .round-count-box-holo{display:none}
+body.wc .round-text{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:.14em;color:#22175E;padding-top:2px}
+body.wc #fightTimer{font-family:'Bebas Neue',sans-serif;font-size:44px;letter-spacing:.05em;animation:none;text-shadow:0 2px 0 rgba(20,8,70,.5)}
+body.wc .bottom-strip{background:linear-gradient(180deg,#4A34B4,#35208F) !important;border:0}
+body.wc .bottom-strip::before{background:#FFD76A;opacity:.8}
+body.wc .strip-val,body.wc .strip-yt{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:18px;letter-spacing:.1em;color:#EDE8FF;text-shadow:none;text-transform:uppercase}
+body.wc .strip-c{display:none}
+body.wc .wc-flakes{display:block;position:absolute;inset:0;z-index:7;overflow:hidden;pointer-events:none}
+.wc-flakes i{position:absolute;top:-8px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(90,68,200,.55);animation:wcFall var(--t) linear var(--d) infinite}
+@keyframes wcFall{to{transform:translate(var(--x),84px)}}
+body.wc .hud-root.xout .fighter-slot{background:linear-gradient(180deg,#FBF9FF 0%,#DED5FF 55%,#B9A9FF 100%) !important}
+body.wc .hud-root.xout .wc-flakes{display:none}
+
 /* corner colours live on the OUTER EDGES of the bar (the accents), plus
    UFC-style trunk reveals: side panels that extend out from behind the bar,
    announce "<COLOUR> TRUNKS", hold, and tuck back in. Fired on every bout arm
@@ -673,6 +706,7 @@ body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rg
       <div class="float-val" id="formatFloat">5 Rounds</div>
     </div>
 
+    <div class="wc-flakes"><i style="left:31%;--s:4px;--t:5.5s;--d:-4.0s;--x:-15px"></i><i style="left:12%;--s:3px;--t:5.1s;--d:-5.5s;--x:-6px"></i><i style="left:98%;--s:3px;--t:6.1s;--d:-5.4s;--x:-7px"></i><i style="left:23%;--s:3px;--t:6.3s;--d:-9.4s;--x:-23px"></i><i style="left:83%;--s:4px;--t:9.0s;--d:-1.9s;--x:-5px"></i><i style="left:38%;--s:4px;--t:5.4s;--d:-6.1s;--x:18px"></i><i style="left:50%;--s:6px;--t:6.2s;--d:-2.5s;--x:-7px"></i><i style="left:12%;--s:6px;--t:9.2s;--d:-0.1s;--x:-6px"></i><i style="left:74%;--s:4px;--t:9.2s;--d:-5.1s;--x:2px"></i><i style="left:55%;--s:6px;--t:6.4s;--d:-4.5s;--x:-10px"></i><i style="left:40%;--s:4px;--t:9.1s;--d:-0.4s;--x:-22px"></i><i style="left:60%;--s:4px;--t:7.6s;--d:-6.5s;--x:20px"></i><i style="left:44%;--s:3px;--t:10.0s;--d:-2.0s;--x:2px"></i><i style="left:26%;--s:5px;--t:6.4s;--d:-3.6s;--x:23px"></i><i style="left:76%;--s:4px;--t:8.2s;--d:-2.0s;--x:-4px"></i><i style="left:13%;--s:3px;--t:8.5s;--d:-2.8s;--x:13px"></i><i style="left:79%;--s:3px;--t:5.6s;--d:-9.3s;--x:-6px"></i><i style="left:59%;--s:3px;--t:5.2s;--d:-7.0s;--x:-6px"></i><i style="left:95%;--s:4px;--t:5.1s;--d:-2.9s;--x:-15px"></i><i style="left:84%;--s:5px;--t:9.3s;--d:-8.7s;--x:19px"></i><i style="left:10%;--s:4px;--t:8.1s;--d:-8.9s;--x:-6px"></i><i style="left:18%;--s:4px;--t:6.9s;--d:-9.6s;--x:-3px"></i><i style="left:74%;--s:3px;--t:6.8s;--d:-4.5s;--x:-1px"></i><i style="left:47%;--s:4px;--t:7.9s;--d:-4.4s;--x:-11px"></i><i style="left:55%;--s:3px;--t:5.6s;--d:-0.6s;--x:23px"></i><i style="left:22%;--s:6px;--t:8.4s;--d:-1.5s;--x:-22px"></i></div>
     <div class="bar-accent" id="accentL"></div>
 
     <!-- left fighter — fed by the deck's card runner -->
@@ -773,15 +807,19 @@ body.prism .bottom-strip{background:linear-gradient(100deg,rgba(60,20,120,.7),rg
     // Underground: a GFL-type night under its own name, in acid green.
     ug:  { name:'UNDERGROUND', sub:'Fight Night', org:'VGA Underground',
            art:{ hue:105, band:95,  bandSpan:30,  stroke:110, wheel:16 } },
+    // The Winter Cup is VGA's own tournament: eight leagues' teams in it.
+    wc:  { name:'WINTER CUP', sub:'Fight Night', org:'VGA Winter Cup 2',
+           art:{ hue:255, band:245, bandSpan:24,  stroke:255, wheel:16 } },
   }
   window.VGA_setLeague = function setLeague(lg){
     const l = String(lg||'').toLowerCase()
-    const key = l === 'gfl' ? 'gfl' : l === 'ug' ? 'ug' : 'uba'
+    const key = l === 'gfl' ? 'gfl' : l === 'ug' ? 'ug' : l === 'wc' ? 'wc' : 'uba'
     if(document.body.dataset.league === key) return    // no needless repaint
     document.body.dataset.league = key
     const c = LEAGUE_COPY[key]
     document.body.classList.toggle('gfl', key === 'gfl')
     document.body.classList.toggle('ug', key === 'ug')
+    document.body.classList.toggle('wc', key === 'wc')
     document.body.classList.toggle('prism', key === 'uba')   // UBA wears the prism clock; GFL and Underground keep theirs
     window.VGA_ART = c.art
     const set = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v }
@@ -1197,7 +1235,7 @@ function flipSwap(el, text){
     // 'gfl' too: a GFL card is a solo fight night and runs on THIS clock, so
     // gating on 'uba' alone would have made the deck's GFL mode look dead --
     // every press accepted by the deck and silently dropped here.
-    if(c.league && c.league!=='uba' && c.league!=='gfl') return
+    if(c.league && c.league!=='uba' && c.league!=='gfl' && c.league!=='wc') return
     // A CONTENDER SERIES night has its own clock (contender-fight-clock.html),
     // and the deck stamps `series` on every command while such a card is
     // loaded. Step aside rather than answer: both sources can then sit in the

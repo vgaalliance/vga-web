@@ -535,6 +535,7 @@ const vids = [el('rvA'), el('rvB')]
 const LEAGUE_BREAKS = {
   uba:  [{ view:'card',   title:"TONIGHT'S CARD", sub:'THE FULL LINEUP' }, { view:'cta', title:'JOIN UBA', sub:'DISCORD.GG/UBA' }],
   gfl:  [{ view:'card',   title:"TONIGHT'S CARD", sub:'THE FULL LINEUP' }, { view:'cta', title:'JOIN UBA', sub:'DISCORD.GG/UBA' }],
+  wc:   [{ view:'p4p',    title:'POUND FOR POUND', sub:'THE BEST IN VR BOXING' }, { view:'cta', title:'JOIN UBA', sub:'DISCORD.GG/UBA' }],
   ubae: [{ view:'teamvs', title:'THE MATCHUP',    sub:'TEAM VS TEAM' },    { view:'cta', title:'JOIN UBA', sub:'DISCORD.GG/UBA' }],
 }
 
@@ -1040,7 +1041,7 @@ function setEvent(name){
 function setLeague(lg){
   lg = (lg || 'uba').toLowerCase()
   if(!LEAGUE_BREAKS[lg]) lg = 'uba'
-  const tag = lg === 'ubae' ? 'THE MATCH · BEST OF 5' : 'MAIN EVENT'
+  const tag = lg === 'ubae' || lg === 'wc' ? 'THE MATCH · BEST OF 5' : 'MAIN EVENT'
   el('meTag').textContent = tag; el('fnTag').textContent = tag
   if(lg === CFG.league) return
   CFG.league = lg
@@ -1117,7 +1118,7 @@ loadPromos().then(() => { buildReel(); progress(); next() })
   // the deck's league mark: UBAE, UBA, GFL -- and a contender night (MCS, CCS,
   // HPCS) is a GFL event with a tag, so it gets GFL's board
   const leagueFrom = m => { m = String(m || '').toUpperCase()
-    return m === 'UBAE' ? 'ubae' : m === 'UBA' ? 'uba' : m ? 'gfl' : null }
+    return m === 'UBAE' ? 'ubae' : m === 'UBA' ? 'uba' : m === 'VGA' ? 'wc' : m ? 'gfl' : null }
   // ── THE FEED ── bets on the open and locked pools, and activity_public's
   // big pulls and new fighters. The first read only fills the strip's backlog
   // (oldest at the back); anything new after that jumps the queue.

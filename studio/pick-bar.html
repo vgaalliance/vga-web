@@ -722,8 +722,7 @@ document.querySelector('.timer-box').addEventListener('dblclick',()=>{
 // ── BO PIPS ──
 function countOn(cls){ return document.querySelectorAll('.pip.'+cls+'.on').length; }
 function updateScores(){
-  document.getElementById('scoreL').textContent = countOn('lp');
-  document.getElementById('scoreR').textContent = countOn('rp');
+  // the digits went; writing to them threw, which cost every message that carried a score its clock
 }
 ['l1','l2','l3','r1','r2','r3'].forEach(id=>{
   document.getElementById(id).addEventListener('click',e=>{
@@ -921,6 +920,30 @@ arcadeLoop();
   .side.left  .p-photo.sil{ -webkit-mask-image:url('assets/avatar-blank-left.png');  mask-image:url('assets/avatar-blank-left.png'); }
   .side.right .p-photo.sil{ -webkit-mask-image:url('assets/avatar-blank-right.png'); mask-image:url('assets/avatar-blank-right.png'); }
   .portrait.has-fighter .p-empty{ display:none; }
+
+  /* WINTER CUP: the same room in the cup's frost: brighter violet, white and gold, each side in its team's colour */
+  body.wc{ --pur:#8E76FF; --hi:#CDBEFF; --pink:#FFD76A; --bg:#2A1C6B; }
+  body.wc .info::before{ background:linear-gradient(150deg,#4B36A8 0%,#2A1C6B 70%); }
+  body.wc .timer-box{ background:rgba(28,16,84,.9); }
+  body.wc .coach-lbl, body.wc .timer-lbl, body.wc .bo-tag, body.wc .status{ color:#E6DEFF; }
+  body.wc .bar{ background:linear-gradient(180deg,#4A36A6,#2A1C6B); }
+  body.wc .card{ background:rgba(60,42,150,.5); }
+  body.wc .portrait{ background:radial-gradient(90% 80% at 50% 20%,#A997FF,#5A45BE 70%,#3B2A93); }
+  body.wc .p-photo.sil{ background:rgba(30,18,90,.7); }
+  body.wc .side.left .c-acc{ background:var(--ca) !important; animation:none; }
+  body.wc .side.right .c-acc{ background:var(--cb) !important; animation:none; }
+  body.wc .c-name, body.wc .c-name.has-name{ background:linear-gradient(180deg,#F4F0FF,#CFC4FF); border-top:0; box-shadow:none; }
+  body.wc .c-name.has-name input{ animation:none; background:none; color:#22175E; -webkit-text-fill-color:#22175E; filter:none; text-shadow:none; }
+  body.wc .card.team-won .c-name{ background:linear-gradient(180deg,#FFF1C4,#FFD76A); }
+  body.wc .card.team-won .c-name input{ -webkit-text-fill-color:#22175E; }
+  body.wc .sidebar{ background:#2A1C6B; } body.wc .sb-year{ display:none; }
+  body.wc .sb-text{ color:#FFD76A; text-shadow:none; animation:none; white-space:nowrap; }
+  body.wc .sb-team, body.wc .vs-team{ text-shadow:0 2px 0 rgba(20,10,60,.6); animation:none; }
+  body.wc #teamLbl, body.wc #vsTeamL{ color:var(--ca); } body.wc #teamLblR, body.wc #vsTeamR{ color:var(--cb); }
+  body.wc .vs-team{ font-size:30px; }
+  body.wc .pip.lp{ border-color:var(--ca); color:var(--ca); } body.wc .pip.lp.on{ background:var(--ca); }
+  body.wc .pip.rp{ border-color:var(--cb); color:var(--cb); } body.wc .pip.rp.on{ background:var(--cb); }
+  body.wc.sudden .pip:not(#l1):not(#r1){ display:none; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
@@ -941,9 +964,16 @@ arcadeLoop();
   // fetch and then apply in call order, or the older render lands last and
   // wipes the newer one (seen live: typing two names back to back).
   let _photoP=null
-  const photoMap=()=>_photoP||(_photoP=_sb.from('ubae_fighter_records')
-    .select('stage_name,photo_thumb_url').then(({data})=>{
-      const m={}; (data||[]).forEach(r=>{ m[r.stage_name.toLowerCase()]=r.photo_thumb_url }); return m
+  // the team league's roster and everybody's profile card: a Winter Cup side is mostly
+  // people who are in no UBAe team. A failed read is not kept, so the next push tries again.
+  const photoMap=()=>_photoP||(_photoP=Promise.all([
+      _sb.from('fighter_cards').select('display_name,profile_photo_thumb_url').not('profile_photo_thumb_url','is',null),
+      _sb.from('ubae_fighter_records').select('stage_name,photo_thumb_url') ]).then(([c,u])=>{
+      if(c.error||u.error) _photoP=null
+      const m={}
+      ;(c.data||[]).forEach(r=>{ m[String(r.display_name).toLowerCase()]=r.profile_photo_thumb_url })
+      ;(u.data||[]).forEach(r=>{ if(r.photo_thumb_url) m[r.stage_name.toLowerCase()]=r.photo_thumb_url })
+      return m
     }))
   const setPortraits=async(sideId,names)=>{
     if(!names) return
@@ -972,6 +1002,15 @@ arcadeLoop();
 
   _sb.channel('vga-overlay').on('broadcast',{event:'cmd'},({payload:c})=>{
     if(c.type!=='pickbar') return
+    // which show this is: the cup dresses the room, any other league puts it back
+    const wc=c.league==='wc' ? c.wc||{} : null
+    document.body.classList.toggle('wc', !!wc)
+    document.body.classList.toggle('sudden', !!wc && wc.need===1)
+    if(wc){ document.body.style.setProperty('--ca', wc.ca||'#FFFFFF'); document.body.style.setProperty('--cb', wc.cb||'#FFFFFF') }
+    document.querySelectorAll('.sb-text').forEach(e=>{ e.textContent=wc?'WINTER CUP':'UBAe' })
+    document.querySelectorAll('.sb-season').forEach(e=>{ e.textContent=wc?'2':'S1' })
+    document.querySelector('.bo-tag').textContent = wc && wc.need===1 ? 'SUDDEN DEATH' : 'BO5'
+    document.querySelector('.status').textContent = wc && wc.line ? wc.line : 'ROUND IN PROGRESS'
     const d=c.d||{}
     // both the vertical side rails and the centre VS row carry the team names
     const setTeam=(ids,v)=>{ if(v==null) return

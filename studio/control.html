@@ -108,6 +108,16 @@
   .panel{display:none;} .panel.on{display:block;}
   body.mode-team .only-uba{display:none !important;}
   body.mode-solo .only-ubae{display:none !important;}
+  /* WINTER CUP: runs like a fight night (mode-solo), with its own match tracker in place of the card runner */
+  body:not(.ev-wc) .only-wc{display:none !important;}
+  body.mode-solo:not(.ev-wc) .only-battle{display:none !important;}
+  body.ev-wc .no-wc,body.ev-wc #rbCard,body.ev-wc #mnState{display:none !important;}
+  #wcMatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;}
+  #wcMatches button{width:100%;min-height:72px;}
+  #wcMatches button::before,#wcMatches button::after{content:none;}
+  #wcCockpit{display:flex;flex-direction:column;gap:12px;margin:10px 0 12px;}
+  #wcCockpit .bench{opacity:.65;border-style:dashed;}
+  #wcCockpit .wcsay{font-size:19px;}
   /* UBAe is PARKED (UBAE_PARKED in the script): its event button and its
      standby screens are hidden, never deleted. Everything behind them still
      works, so un-parking is one word. */
@@ -355,6 +365,7 @@
     <button data-ev="ubae" class="active" onclick="setEv('ubae')">UBAe · Team league<small>3v3 · battleroom pick'em · BO5</small></button>
     <button data-ev="uba" onclick="setEv('uba')">UBA · Fight night<small>solo card · bout by bout</small></button>
     <button data-ev="gfl" onclick="setEv('gfl')">GFL · Feeder card<small>solo card · same run of show</small></button>
+    <button data-ev="wc" onclick="setEv('wc')">❄ Winter Cup<small>3v3 · first to 3 · frost clock</small></button>
   </div>
 
   <!-- THE SPONSOR — top of the deck, next to the league switch, because it is
@@ -379,6 +390,20 @@
     <div class="row"><button class="hide" onclick="mnReset()">Reset match</button></div>
   </div>
 
+  <!-- WINTER CUP spine: the match tracker. Deck state only, same rule as the others:
+       the real result goes in on the admin panel's Tournament tab. The cockpit moves to the rail. -->
+  <div class="sec only-wc">
+    <h4>WINTER CUP — MATCH TRACKER</h4>
+    <div class="row" id="wcMatches">SCANNING THE BRACKET…</div>
+    <div class="row" style="margin-top:10px">
+      <button onclick="wcReload()">↻ Reload lineups</button>
+      <button onclick="standby('cup')">❄ Show bracket (loading screen)</button>
+      <button class="hide" onclick="wcReset()">Reset this match's score</button>
+      <span id="wcSays" style="color:var(--gdim);font-size:16px"></span>
+    </div>
+    <div id="wcCockpit" class="only-wc"></div>
+  </div>
+
   <!-- UBA spine: the card runner — pick the card, arm bouts, score winners.
        Deck state only, never writes the DB (same rule as the UBAe tracker):
        real results are entered in the admin desk afterward. -->
@@ -387,7 +412,7 @@
        whole runner behind UBA mode put the promo out of reach exactly when it's
        wanted. The clock-driving half below (arm / trunks / odds) stays UBA-only,
        since it talks to a fight clock that isn't in a UBAe scene. -->
-  <div class="sec">
+  <div class="sec no-wc">
     <h4>FIGHT NIGHT — CARD RUNNER <span class="only-ubae" style="color:var(--gdim);font-size:15px">· promo the UBA card during a UBAe week</span></h4>
     <div class="row" id="ubaEvents">SCANNING EVENTS…</div>
     <div id="ubaCardWrap" style="display:none">
@@ -505,6 +530,7 @@
     <div id="sbViews">
     <p class="lbl sbgrp">TONIGHT</p>
     <div class="row">
+      <button class="only-wc" onclick="standby('cup')">❄ Tournament bracket</button>
       <!-- only with a card loaded (csHomeBtnUI shows it): the card a page at a time, Up Next following ARM,
            and on the left the ladder between the two (UBA), the Path to Pros (GFL) or what the series is (contender) -->
       <button id="csHomeBtn" style="display:none" onclick="csHome()">🧊 Contender home</button>
@@ -587,10 +613,11 @@
 
   <!-- ③ BATTLEROOM (UBAe) / TALE OF THE TAPE (UBA) -->
   <div class="panel" data-panel="room"><div class="sec">
-    <h4 class="only-ubae">BATTLEROOM — the pick'em · TALE OF THE TAPE</h4>
-    <h4 class="only-uba">TALE OF THE TAPE — bout intro</h4>
-    <div class="row only-ubae" style="margin-bottom:10px">
+    <h4 class="only-battle">BATTLEROOM — the pick'em · TALE OF THE TAPE</h4>
+    <h4 class="only-uba no-wc">TALE OF THE TAPE — bout intro</h4>
+    <div class="row only-battle" style="margin-bottom:10px">
       <button onclick="mnTimer()">Start 2:00 pick clock</button>
+      <button class="hide" onclick="send({type:'pickbar', d:{ timer:null }})">Clear pick clock</button>
       <button onclick="fireCoin()">🪙 Coin toss</button>
     </div>
     <h5><span class="only-uba">The tape — arm a bout, or type both names</span><span
@@ -903,6 +930,7 @@
 <!-- ?v= : a browser keeps these files for ten minutes, so bump it in BOTH pages whenever one changes -->
 <script src="rank-core.js?v=5"></script>
 <script src="corner-core.js?v=5"></script>
+<script src="wc-deck-core.js?v=1"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -945,6 +973,9 @@ window.send=cmd=>{ if(cmd && cmd.league==null) cmd.league = EV
   // ...and while an Underground card is loaded, `ug`: standby and the fight
   // clock wear acid green. Same try/catch reason as above (UGN is further down).
   try{ if(cmd && UGN.on && cmd.ug==null){ cmd.ug = true; cmd.ugNo = UGN.number } }catch(e){}
+  // ...and while a Winter Cup match is loaded, its two teams and the score: the
+  // fight clock's team tabs read it off any press, so they cannot fall behind.
+  try{ if(cmd && EV==='wc' && WC.m && cmd.wc==null) cmd.wc = WCCORE.stamp(WC.m, WC.s) }catch(e){}
   // A standby board put up by this deck (the fight card, a win scored in the
   // runner, any view) takes the screen back from the verdict screen: standby
   // hides it. The Verdicts stage has to know, or its button stays lit over a
@@ -1529,7 +1560,8 @@ const leagueOf = name => /^(GFL|MCS|CCS|HPCS)\b/i.test(name||'') ? 'GFL' : /^AMA
 // still say GFL -- and the deck's own mode is the fallback for the window before
 // a card is loaded. Without that fallback the countdown fell through to the
 // UBAe branch and opened a GFL show under the UBAE wordmark.
-const soloMark = () => UBA.name ? leagueOf(UBA.name) : (EV === 'gfl' ? 'GFL' : 'UBA')
+// The Winter Cup is VGA's own tournament, eight leagues in it, so it wears VGA and never UBA.
+const soloMark = () => EV === 'wc' ? 'VGA' : UBA.name ? leagueOf(UBA.name) : (EV === 'gfl' ? 'GFL' : 'UBA')
 // On a Contender Series night the tape and its intro wear the series' own
 // name -- CCS, MCS, HPCS -- because whose night it is is the point of the night.
 // The colours stay the house violet: no league recolours the tape, and one look
@@ -1866,6 +1898,7 @@ window.clockNamesReset=()=>{
 // immediately and sent nothing, leaving the countdown on whatever it last
 // showed. A UBA countdown headlines the MAIN EVENT (bout 1), not teams.
 window.mnCountdown=()=>{
+  if(EV==='wc'){ if(WC.m) send({type:'countdown', d:wcCountdown()}); return }
   if(isSolo()){
     const main = UBA.bouts.find(b=>b.bout_number===1) || UBA.bouts[0]
     if(!main) return
@@ -1995,11 +2028,11 @@ window.mnTape=async()=>{
     warn('tale of the tape → '+A.display_name+' vs '+B.display_name)
   const uba = isSolo()
   const armed = armedBout()
-  const title = uba
+  const title = EV==='wc' && WC.m ? WCCORE.short(WC.m.team_a_name)+' vs '+WCCORE.short(WC.m.team_b_name) : uba
     ? ((armed && armed.title) ? String(armed.title).toUpperCase()
        : (armed && armed.wc ? String(armed.wc).toUpperCase() : cap(A.weight_class||'')) )
     : ((MN.a&&MN.b) ? `${MN.a} vs ${MN.b}` : 'UBAe')
-  const subtitle = uba
+  const subtitle = EV==='wc' && WC.m ? 'WINTER CUP 2 · '+String(WC.m.label).toUpperCase() : uba
     ? (UBA.name || 'BOUT')
     : (MN.week ? (SPLIT_NAME.toUpperCase()+' · WEEK '+MN.week) : SPLIT_NAME.toUpperCase())
   // THE SPONSOR rides along so a tape loaded cold still names one. It comes
@@ -2014,7 +2047,9 @@ window.mnTape=async()=>{
   // The league rides along so the tape's wordmark is not a hardcoded UBA. A
   // GFL bout wearing the UBA mark is the one graphic where the wrong brand is
   // full screen and unmissable.
-  send({type:'tape', d:{ title, subtitle, left:F(A), right:F(B), league:tapeMark(),
+  // On a cup night TEAM is the cup team in that corner, never the UBAe side they are signed to.
+  const cup = (f,k) => EV==='wc' && WC.m ? { ...f, team:WCCORE.short(WC.m['team_'+k+'_name']) } : f
+  send({type:'tape', d:{ title, subtitle, left:cup(F(A),'a'), right:cup(F(B),'b'), league:tapeMark(),
     sponsor:SPONSOR, sponsorFull:SPONSOR_FULL, sponsorUrl:SPONSOR_URL, sponsorCode:SPONSOR_CODE }})
 }
 
@@ -2234,6 +2269,7 @@ window.mnCountdownIn=()=>{
   const target=new Date(Date.now()+m*60000).toISOString()
   const main = (isSolo() && UBA.bouts.length)
     ? (UBA.bouts.find(b=>b.bout_number===1) || UBA.bouts[0]) : null
+  if(EV==='wc'){ send({type:'countdown', d:{ ...wcCountdown(), target }}); return }
   send({type:'countdown', d: isSolo()
     ? { a:main?main.a:'TBA', b:main?main.b:'TBA', target, league:soloMark(),
         eventMain:(UBA.name||'FIGHT NIGHT').toUpperCase(), eventSub:'discord.gg/uba' }
@@ -2341,6 +2377,7 @@ window.loadStandings=async()=>{
 const STAGES={
   ubae:[['countdown','① COUNTDOWN'],['loading','② LOADING'],['room','③ BATTLEROOM'],['match','④ MATCH'],['fancam','⑤ FAN CAM']],
   uba:[['countdown','① COUNTDOWN'],['loading','② LOADING'],['room','③ TALE OF TAPE'],['match','④ MATCH'],['fancam','⑤ FAN CAM']],
+  wc:[['countdown','① COUNTDOWN'],['loading','② LOADING'],['room','③ BATTLEROOM + TAPE'],['match','④ MATCH'],['fancam','⑤ FAN CAM']],
   // ⑥ is GFL only: a Contender Series night (MCS / CCS / HPCS) is a GFL card,
   // and its verdicts are the last thing that happens on it.
   gfl:[['countdown','① COUNTDOWN'],['loading','② LOADING'],['room','③ TALE OF TAPE'],['match','④ MATCH'],['fancam','⑤ FAN CAM'],['verdicts','⑥ VERDICTS']]
@@ -2372,7 +2409,11 @@ function drawRail(){
 }
 
 window.setEv=ev=>{
+  // The cup borrows the card runner's "armed bout", so it never shares it: going in puts
+  // tonight's card down (and its contender / Underground dress), coming out puts the cup down.
+  if((ev==='wc') !== (EV==='wc')) wcClearCard()
   EV=ev; STG='countdown'
+  document.body.classList.toggle('ev-wc', ev==='wc')
   document.body.classList.toggle('ev-ubae', ev==='ubae')
   document.body.classList.toggle('ev-uba', ev==='uba')
   document.body.classList.toggle('ev-gfl', ev==='gfl')
@@ -2391,8 +2432,101 @@ window.setEv=ev=>{
     window._loadbarOn=false; send({type:'loadbar', show:false}); _loadbarBtn()
   }
   _loadbarBtn()
-  if(isSolo()) loadUbaEvents()
+  if(ev==='wc'){ wcLoad(); send({type:'skin'}) } else if(isSolo()) loadUbaEvents()
   loadOdds(); loadBetFeed()
+}
+
+/* ── WINTER CUP 2 — one match at a time: pick one from each team, ARM, score it ─────
+   The rules are wc-deck-core.js. The armed two are also laid into UBA.bouts as a card of one
+   bout, which is what every other button here already reads: the clock, the names, auto rounds,
+   the tape, Next up, the name bars. Kept per match on this computer, so a refresh loses nothing. */
+const WC={ all:[], lineups:[], m:null, s:null }
+const wcKey=id=>'vga-wc-'+id
+const wcSay=t=>{ const e=document.getElementById('wcSays'); if(e) e.textContent=t||'' }
+const wcEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const wcTeam=(m,k)=>m['team_'+k+'_name'] ? WCCORE.short(m['team_'+k+'_name'])
+  : String(m[k+'_from']||'').replace(/^W:/,'WINNER ').replace(/^L:/,'LOSER ') || 'TBD'
+const wcSide=k=>WC.lineups.filter(l=>l.match_id===WC.m.id && l.team_id===WC.m['team_'+k])
+const wcCountdown=()=>({ a:WCCORE.short(WC.m&&WC.m.team_a_name), b:WCCORE.short(WC.m&&WC.m.team_b_name), league:'VGA', eventMain:'WINTER CUP 2', eventSub:'discord.gg/uba' })
+function wcClearCard(){
+  UBA.id=null; UBA.name=null; UBA.date=null; UBA.bouts=[]; UBA.armed=null
+  CSN.brand=null; CSN.eventId=null; UGN.on=false; UGN.eventId=null
+  WC.m=null; WC.s=null; autoRoundsStop(false)
+  document.getElementById('ubaCardWrap').style.display='none'
+  ;['mnBoutA','mnBoutB','clkNameL','clkNameR'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value='' })
+  try{ csDraw() }catch(e){}
+  ubaDraw(); wcDraw()
+}
+async function wcRead(){
+  const [m,l]=await Promise.all([ sb.from('wc_matches_public').select('*').order('starts_at').order('seq'),
+    sb.from('wc_lineups_public').select('*').order('slot') ])
+  if(m.error||l.error) throw new Error((m.error||l.error).message)
+  WC.all=m.data; WC.lineups=l.data.sort((x,y)=>(x.role==='backup')-(y.role==='backup')||x.slot-y.slot)
+  if(WC.m) WC.m=WC.all.find(x=>x.id===WC.m.id)||WC.m
+}
+window.wcLoad=async()=>{ try{ await wcRead(); wcSay('') }catch(e){ wcSay('⚠ could not read the bracket: '+e.message) } wcDraw() }
+window.wcReload=async()=>{ try{ await wcRead(); wcSay('lineups reloaded') }catch(e){ wcSay('⚠ could not reload, still showing the last read: '+e.message) } wcDraw() }
+window.wcPick=id=>{ const m=WC.all.find(x=>x.id===id); if(!m||!m.team_a||!m.team_b) return
+  autoRoundsStop(false); WC.m=m
+  let old=null; try{ old=JSON.parse(localStorage.getItem(wcKey(id))||'null') }catch(e){}
+  WC.s=old&&Array.isArray(old.bouts) ? {...WCCORE.fresh(),...old} : WCCORE.fresh()
+  wcSync({timer:null}); mnCountdown(); wcDraw() }
+// the armed two, as the one-bout card everything else reads
+function wcSync(extra){ const a=WC.s.armed; UBA.name='Winter Cup 2'
+  UBA.bouts=a?[{ id:null, bout_number:null, seg:'main_card', a:a.a, b:a.b, wc:'Bout '+WCCORE.boutNo(WC.m,WC.s), title:null, rounds:null, winner:null }]:[]
+  UBA.armed=a?0:null
+  try{ localStorage.setItem(wcKey(WC.m.id), JSON.stringify(WC.s)) }catch(e){}
+  wcPush(extra) }
+// the battleroom (pick-bar.html): the three boxes a side, who is picked, who is spent, the score
+function wcPush(extra){ const st=WCCORE.stamp(WC.m,WC.s)
+  const side=k=>WCCORE.boxes(WC.s,k,wcSide(k).filter(f=>f.role==='starter').map(f=>f.fighter_name)), L=side('a'), R=side('b')
+  send({type:'pickbar', d:{ teamA:st.a, teamB:st.b, left:L.names, right:R.names, scoreA:st.sa, scoreB:st.sb,
+    pickL:L.pick, pickR:R.pick, usedL:L.used, usedR:R.used, won: st.won==='a'?'L':st.won==='b'?'R':null, ...extra }}) }
+window.wcChip=(side,i)=>{ const f=wcSide(side)[i]; if(!f||!WC.s) return
+  WC.s=WCCORE.pick(WC.m,WC.s,side,f.fighter_name); wcSync(); wcDraw() }
+window.wcArm=()=>{ if(!WC.m||!WCCORE.canArm(WC.m,WC.s)) return
+  if(tapeOn || LAST_TAPE.on){ send({type:'tape', on:false}); setTapeBtn(false) }
+  WC.s=WCCORE.arm(WC.m,WC.s); wcSync({timer:null})   // both picks are in: the pick clock is done
+  const b=UBA.bouts[0]; autoRoundsArm(b)
+  ;[['mnBoutA',b.a],['mnBoutB',b.b],['clkNameL',b.a],['clkNameR',b.b]].forEach(([id,v])=>{ const e=document.getElementById(id); if(e) e.value=v })
+  send({type:'bout', d:{ a:b.a, b:b.b, label:b.wc.toUpperCase(), sub:'WINTER CUP 2',
+    colorL:document.getElementById('ubaColorL').value, colorR:document.getElementById('ubaColorR').value }})
+  voArmed(); const h=document.getElementById('clockOddsHint'); if(h) h.textContent='ready — the pot on '+wcTeam(WC.m,'a')+' v '+wcTeam(WC.m,'b')
+  wcDraw() }
+window.wcWin=side=>{ if(!WC.m) return
+  // with a lineup out a win belongs to an armed bout, so a double tap cannot score twice
+  if(!WC.s.armed && wcSide('a').length && wcSide('b').length){ wcSay('arm the bout first'); return }
+  WC.s=WCCORE.win(WC.m,WC.s,side); autoRoundsStop(false); wcSync(); wcSay(''); wcDraw() }
+window.wcUndo=()=>{ if(!WC.m) return; WC.s=WCCORE.undo(WC.s); wcSync(); wcDraw() }
+window.wcReset=()=>{ if(!WC.m||!confirm('Clear the score of '+wcTeam(WC.m,'a')+' v '+wcTeam(WC.m,'b')+' on this deck?')) return
+  WC.s=WCCORE.fresh(); autoRoundsStop(false); wcSync({timer:null}); wcDraw() }
+async function wcClockOdds(hint){
+  if(!WC.m){ hint.textContent='pick a match first'; return }
+  try{ await wcRead() }catch(e){ hint.textContent='could not read the pot'; return }
+  const a=+WC.m.bet_a, b=+WC.m.bet_b, pool=a+b
+  if(!pool){ hint.textContent='no bets on this match'; return }
+  const l=americanOdds(pool,a), r=americanOdds(pool,b)
+  if(!a||!b){ hint.textContent='every bet is on '+wcTeam(WC.m,a?'a':'b')+', so there are no odds to show yet'; return }
+  send({type:'clockodds', d:{ l, r }})
+  hint.textContent=`${wcTeam(WC.m,'a')} ${l} · ${wcTeam(WC.m,'b')} ${r} · ${pool.toLocaleString()} VC`
+}
+function wcDraw(){
+  const box=document.getElementById('wcMatches'), pit=document.getElementById('wcCockpit'); if(!box||!pit) return
+  if(EV!=='wc'){ pit.innerHTML=''; return }
+  // only matches whose two teams are known; what is already final goes to the end
+  const list=WC.all.filter(m=>m.team_a&&m.team_b).sort((x,y)=>(x.status==='done')-(y.status==='done'))
+  if(WC.all.length) box.innerHTML=list.map(m=>{ const when=new Date(m.starts_at).toLocaleString('en-US',{timeZone:ET_TZ,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+    return `<button class="${WC.m&&WC.m.id===m.id?'active':''}" onclick="wcPick('${m.id}')">${wcEsc(wcTeam(m,'a'))} vs ${wcEsc(wcTeam(m,'b'))}<small>${wcEsc(m.label)} · ${m.status==='done'?'FINAL '+m.score_a+'–'+m.score_b:when+' ET'}</small></button>` }).join('')
+  if(!WC.m){ pit.innerHTML='<div class="wcsay">PICK A MATCH ABOVE</div>'; return }
+  const m=WC.m, s=WC.s, c=WCCORE.score(s), w=WCCORE.won(m,s), st=WCCORE.stamp(m,s), n=WCCORE.need(m)
+  const col=k=>{ const L=wcSide(k), used=WCCORE.used(s,k), p=k==='a'?s.pickA:s.pickB
+    return `<div class="mncol"><div class="mnhead"><span class="mnteam">${wcEsc(wcTeam(m,k))}</span><span class="mnpips">${'█'.repeat(c[k])+'░'.repeat(Math.max(0,n-c[k]))}</span></div>
+      <div class="mnchips">${L.length?L.map((f,i)=>`<span class="mnchip${f.fighter_name===p?' picked':''}${used.includes(f.fighter_name)?' used':''}${f.role==='backup'?' bench':''}" ${f.role==='backup'?'title="backup"':''} onclick="wcChip('${k}',${i})">${wcEsc(f.fighter_name)}</span>`).join(''):'<span style="font-size:16px">lineup not out yet: type the names under Clock</span>'}</div>
+      <button class="mnwin" ${w?'disabled':''} onclick="wcWin('${k}')">WIN — ${wcEsc(wcTeam(m,k))}</button></div>` }
+  const armed=s.armed&&s.armed.a===s.pickA&&s.armed.b===s.pickB
+  pit.innerHTML=`<div class="wcsay">${wcEsc(st.line)}${s.armed?' · ON THE CLOCK: '+wcEsc(s.armed.a)+' v '+wcEsc(s.armed.b):''}</div>`+col('a')+col('b')
+    +`<div class="row"><button class="${armed?'active':''}" ${WCCORE.canArm(m,s)?'':'disabled style="opacity:.4"'} onclick="wcArm()">▶ ${armed?'ARMED (send again)':'ARM THIS BOUT'}</button>
+      <button class="hide" ${s.bouts.length?'':'disabled style="opacity:.4"'} onclick="wcUndo()">↩ Undo last win</button></div>`
 }
 
 /* ── UBA CARD RUNNER — deck state only, never writes the DB ─────────────────
@@ -3155,6 +3289,7 @@ window.fireClockOdds=async()=>{
   // button that always answers "no market" is worse than no button. The view
   // exists (ubae_bet_pools_public, 2026-08-07), so the row is un-gated.
   if(isUbae()) return fireUbaeClockOdds(hint)
+  if(EV==='wc') return wcClockOdds(hint)
 
   const b = UBA.armed!=null ? UBA.bouts[UBA.armed] : null
   if(!b){ hint.textContent='arm a bout first'; return }
@@ -3207,7 +3342,7 @@ if(UBAE_PARKED){ document.body.classList.add('ubae-parked'); setEv('uba') }
 ;window.addEventListener('DOMContentLoaded',function(){
   // Each live surface moves into its own block. Same nodes, same ids, so the
   // code that already draws into them never learns it happened.
-  const SLOTS=[['mnState','slotState'],['mnCockpit','slotState'],
+  const SLOTS=[['mnState','slotState'],['mnCockpit','slotState'],['wcCockpit','slotState'],
                ['clockKit','slotClock'],
                ['ubaCard','slotCard'],['cornerKit','slotCorner']]
   SLOTS.forEach(([from,to])=>{
@@ -3224,7 +3359,7 @@ if(UBAE_PARKED){ document.body.classList.add('ubae-parked'); setEv('uba') }
     // odds button were unreachable even after the kit itself was un-gated.
     // The kit works in BOTH leagues (UBA trunks, UBAe team colours), so the
     // block is live whenever the kit has anything in it.
-    const live={ rbState: has('mnCockpit')||has('mnState'), rbClock: has('clockKit'), rbCard: has('ubaCard'),
+    const live={ rbState: has('mnCockpit')||has('mnState')||!!(WC.m&&EV==='wc'), rbClock: has('clockKit'), rbCard: has('ubaCard'),
                  rbCorner: has('cornerKit') }
     let any=false
     Object.entries(live).forEach(([id,on])=>{

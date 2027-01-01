@@ -1,0 +1,68 @@
+/* WINTER CUP 2 ON THE DECK — the rules of a cup match, with no page and no database in them.
+   3v3, first to 3 (best of 5). Bouts 1-3: each of the three fights once. After bout 3 everybody
+   is free again, and in bouts 4-5 a fighter goes at most once more. A sudden-death match is one bout.
+   The state is the list of bouts already scored; the score, the bout number and who is spent are
+   all read off it, so Undo is taking the last one away.
+   Tests: node studio/test-wc-deck.js */
+;(function(root, make){ const m = make(); if(typeof module === 'object' && module.exports) module.exports = m; else root.WCCORE = m })
+(typeof self !== 'undefined' ? self : this, function(){
+  // the same colours the WC Tracker uses (bot/src/lib/wc-tracker-core.js)
+  const COLORS = { uba:'#C9A6FF', rsvr:'#F08CFF', vbma:'#FF7A85', cca:'#7CE38B', vcl:'#8DE6FF', bsc:'#FFA24D', influencer:'#FFD76A', gfl:'#5FE3C4' }
+  const fresh = () => ({ bouts:[], pickA:null, pickB:null, armed:null })
+  const short = n => String(n || 'TBD').replace(/\s+team$/i, '').toUpperCase()
+  const need = m => m.sudden ? 1 : 3
+  const total = m => m.sudden ? 1 : 5
+  const score = s => ({ a:s.bouts.filter(b => b.w==='a').length, b:s.bouts.filter(b => b.w==='b').length })
+  const won = (m, s) => { const c = score(s); return c.a >= need(m) ? 'a' : c.b >= need(m) ? 'b' : null }
+  const boutNo = (m, s) => Math.min(total(m), s.bouts.length + (won(m, s) ? 0 : 1))
+  // spent in this half of the match: picks reset after bout 3
+  const used = (s, side) => (s.bouts.length >= 3 ? s.bouts.slice(3) : s.bouts).map(b => b[side]).filter(Boolean)
+  const pick = (m, s, side, name) => {
+    if(won(m, s) || used(s, side).includes(name)) return s
+    const k = side==='a' ? 'pickA' : 'pickB'
+    return { ...s, [k]: s[k]===name ? null : name }
+  }
+  const canArm = (m, s) => !won(m, s) && !!s.pickA && !!s.pickB
+  const arm = (m, s) => canArm(m, s) ? { ...s, armed:{ a:s.pickA, b:s.pickB } } : s
+  // names are on the bout only when one was armed; a match with no lineup out can still be scored
+  const win = (m, s, side) => won(m, s) ? s
+    : { bouts:[...s.bouts, { a:s.armed ? s.armed.a : null, b:s.armed ? s.armed.b : null, w:side }], pickA:null, pickB:null, armed:null }
+  // Undo puts the bout back as it stood: the same two, armed
+  const undo = s => { if(!s.bouts.length) return s
+    const last = s.bouts[s.bouts.length-1], two = last.a && last.b ? { a:last.a, b:last.b } : null
+    return { bouts:s.bouts.slice(0, -1), pickA:last.a, pickB:last.b, armed:two } }
+  // The battleroom draws three boxes a side: the starters. A backup who is picked (or has fought in
+  // this half) takes the last box whose starter is not in use, so whoever is boxing is always on it.
+  const boxes = (st, side, starters) => { const u = used(st, side), p = side==='a' ? st.pickA : st.pickB
+    const names = starters.slice(0, 3), busy = [...u, p].filter(Boolean)
+    for(const n of busy) if(!names.includes(n)){ let i = names.length < 3 ? names.length : -1
+      if(i < 0) for(let k = names.length-1; k >= 0; k--) if(!busy.includes(names[k])){ i = k; break }
+      if(i >= 0) names[i] = n }
+    const at = p ? names.indexOf(p) : -1
+    return { names:[0,1,2].map(i => names[i] || ''), pick: at < 0 ? null : at, used:u.map(n => names.indexOf(n)).filter(i => i >= 0) } }
+  // what every command carries while a cup match is loaded: all the clock's team tabs need
+  const stamp = (m, s) => { const c = score(s), w = won(m, s), A = short(m.team_a_name), B = short(m.team_b_name)
+    return { a:A, b:B, ca:COLORS[m.team_a] || '#FFFFFF', cb:COLORS[m.team_b] || '#FFFFFF', sa:c.a, sb:c.b, need:need(m), won:w,
+      tag:String(m.label || '').toUpperCase(),
+      line: w ? `${w==='a' ? A : B} WIN ${Math.max(c.a, c.b)}\u2013${Math.min(c.a, c.b)}` : m.sudden ? 'ONE BOUT DECIDES IT' : `BOUT ${boutNo(m, s)} OF 5` } }
+  // THE BRACKET SCREEN. wc_result() moves a winner and a loser into their next match the moment a
+  // result is entered, so this only reads rows: a side with a team shows it, an empty one says who fills it.
+  const TAG = { A1:'OPENER 1', A2:'OPENER 2', B1:'OPENER 1', B2:'OPENER 2', AW:'WINNERS', BW:'WINNERS', AL:'LOSERS', BL:'LOSERS',
+    ASD:'SUDDEN DEATH', BSD:'SUDDEN DEATH', SF1:'SEMI-FINAL 1', SF2:'SEMI-FINAL 2', F3:'3RD PLACE', FINAL:'THE FINAL' }
+  const ref = r => { const x = /^([WL]):(.+)$/.exec(r || ''); if(!x || !TAG[x[2]]) return 'TBD'
+    return (x[1]==='W' ? 'WINNER, ' : 'LOSER, ') + (/^(SF|F)/.test(x[2]) ? '' : 'GROUP ' + x[2][0] + ' ') + TAG[x[2]] }
+  const bracket = rows => { const boxes = {}, links = []
+    for(const m of rows){ if(!TAG[m.id]) continue
+      const done = m.status==='done' && !!m.winner
+      const side = k => { const id = m['team_'+k]
+        return { id:id || null, name: id ? short(m['team_'+k+'_name']) : ref(m[k+'_from']), color: id ? COLORS[id] || '#FFFFFF' : null,
+          score: done ? m['score_'+k] : null, state: !id ? 'open' : !done ? 'set' : m.winner===id ? 'won' : 'lost' } }
+      boxes[m.id] = { id:m.id, tag:TAG[m.id], at:m.starts_at, done, a:side('a'), b:side('b') }
+      for(const k of ['a','b']){ const x = /^([WL]):(.+)$/.exec(m[k+'_from'] || ''); if(x) links.push({ from:x[2], lose:x[1]==='L', to:m.id, side:k }) } }
+    // a road lights up once the match it leaves is over, in the colour of the team that took it
+    for(const l of links){ const f = boxes[l.from], t = f && f.done ? [f.a, f.b].findIndex(x => x.state===(l.lose ? 'lost' : 'won')) : -1
+      l.row = t < 0 ? null : t; l.color = t < 0 ? null : [f.a, f.b][t].color }
+    const f = boxes.FINAL, champ = f && f.done ? [f.a, f.b].find(x => x.state==='won') : null
+    return { boxes, links, champion: champ ? champ.name : null } }
+  return { bracket, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
+})
