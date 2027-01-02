@@ -117,6 +117,10 @@
   .pk-m{ position:relative; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#280C5A,#160434); border-top:1px solid rgba(255,255,255,.26); }
   .pk-m strong{ font-family:'Share Tech Mono',monospace; font-size:48px; line-height:1; font-weight:400; text-shadow:2px 0 0 rgba(255,51,204,.75),-2px 0 0 rgba(0,229,255,.7),0 0 18px rgba(155,48,255,.6); }
   .pk-bar{ position:absolute; left:0; right:0; bottom:-5px; height:5px; background:#140630; } .pk-bar u{ display:block; height:100%; margin:0 auto; background:linear-gradient(90deg,#00e5ff,#fff 50%,#ff33cc); }
+  /* whose pick it is: gold, the same gold a picked fighter gets; the other side steps back */
+  .pk-s.go{ background:linear-gradient(100deg,#ffe066,#ffbe00 60%,#ff9d00); border-top-color:#fff6c8; }
+  .pk-s.go b{ color:#2a1000; text-shadow:none; } .pk-s.go span, .pk.up .pk-s.go:not(.in) span{ color:#2a1000; }
+  .pk-s.wait b{ opacity:.55; } .pk-s.wait span{ animation:none; opacity:.7; }
   .pk.hot .pk-m{ background:linear-gradient(180deg,#C21A3A,#8A0E28); }
 
   /* ═══ WINTER CUP SNOW ═══ the room exactly as it always looks, with snow on it: a bank lying on the
@@ -953,16 +957,20 @@ arcadeLoop();
   })
 
   // the pick clock: names and who is locked in are read off the cards below, so it can't disagree with them
-  const PK={ end:null, all:120 }, $p=id=>document.getElementById(id)
-  function pkDraw(){ const el=$p('pk'); el.classList.toggle('on', PK.end!=null); if(PK.end==null) return
-    const s=Math.max(0,Math.ceil((PK.end-Date.now())/1000)), up=s===0
+  const PK={ end:null, all:120, turn:null, first:null, held:null }, $p=id=>document.getElementById(id)
+  function pkDraw(){ const el=$p('pk'); const inn={L:window.__pin.L!=null,R:window.__pin.R!=null}, both=inn.L&&inn.R
+    // with a turn to show the bar is up before the clock starts, holding the full time
+    el.classList.toggle('on', PK.end!=null||!!PK.turn); if(PK.end==null&&!PK.turn) return
+    if(!PK.first||!both) PK.held=null; else if(PK.held==null&&PK.end!=null) PK.held=PK.end-Date.now()   // both are in: the time stops
+    const ms=PK.held!=null ? PK.held : PK.end!=null ? PK.end-Date.now() : PK.all*1000
+    const s=Math.max(0,Math.ceil(ms/1000)), up=s===0
     $p('pkN').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
-    $p('pkB').style.width=Math.min(100,Math.max(0,(PK.end-Date.now())/PK.all/10))+'%'
+    $p('pkB').style.width=Math.min(100,Math.max(0,ms/PK.all/10))+'%'
     el.classList.toggle('hot',s<=10); el.classList.toggle('up',up); if(up){ clearInterval(_cd); _cd=null }
-    const inn={L:window.__pin.L!=null,R:window.__pin.R!=null}
     for(const k of ['L','R']){ const box=$p('pk'+k), b=box.firstElementChild, n=$p('vsTeam'+k).textContent
-      box.classList.toggle('in',inn[k]); box.lastElementChild.textContent = inn[k] ? 'LOCKED IN' : up ? 'NO PICK' : 'PICKING'
-      if(b.textContent!==n){ b.textContent=n; let z=38; b.style.fontSize=''; while(b.offsetWidth>210 && z>16) b.style.fontSize=(z-=2)+'px' } } }
+      const go=PK.turn===k, wait=!!PK.turn&&!go&&!inn[k]; box.classList.toggle('go',go); box.classList.toggle('wait',wait)
+      box.classList.toggle('in',inn[k]); box.lastElementChild.textContent = inn[k] ? 'LOCKED IN' : wait ? 'WAITING' : up ? 'NO PICK' : go&&PK.first===k ? 'PICKS FIRST' : 'PICKING'
+      if(b.textContent!==n){ b.textContent=n; let z=38; b.style.fontSize=''; while(b.offsetWidth>176 && z>16) b.style.fontSize=(z-=2)+'px' } } }
 
   _sb.channel('vga-overlay').on('broadcast',{event:'cmd'},({payload:c})=>{
     if(c.type!=='pickbar') return
@@ -1009,7 +1017,8 @@ arcadeLoop();
     if((d.scoreA!=null||d.scoreB!=null) && typeof updateScores==='function') updateScores()
     // battle-room countdown: {timer:120} starts 2:00 → 0:00; {timer:null} clears. It counts to a
     // moment, not by ticks, so a screen OBS slowed down still shows the true time.
-    if('timer' in d){ clearInterval(_cd); _cd=null
+    if(!wc) PK.turn=PK.first=null; else if('turn' in d){ PK.turn=d.turn; PK.first=d.first||null }
+    if('timer' in d){ clearInterval(_cd); _cd=null; PK.held=null; if(d.timer==null) PK.all=120
       if(d.timer!=null){ PK.all=d.timer; PK.end=Date.now()+d.timer*1000; _cd=setInterval(pkDraw,200) } else PK.end=null }
     pkDraw()
   }).subscribe()

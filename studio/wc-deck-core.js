@@ -8,7 +8,7 @@
 (typeof self !== 'undefined' ? self : this, function(){
   // the same colours the WC Tracker uses (bot/src/lib/wc-tracker-core.js)
   const COLORS = { uba:'#C9A6FF', rsvr:'#F08CFF', vbma:'#FF7A85', cca:'#7CE38B', vcl:'#8DE6FF', bsc:'#FFA24D', influencer:'#FFD76A', gfl:'#5FE3C4' }
-  const fresh = () => ({ bouts:[], pickA:null, pickB:null, armed:null })
+  const fresh = () => ({ bouts:[], pickA:null, pickB:null, armed:null, first:null })
   const short = n => String(n || 'TBD').replace(/\s+team$/i, '').toUpperCase()
   const need = m => m.sudden ? 1 : 3
   const total = m => m.sudden ? 1 : 5
@@ -26,11 +26,19 @@
   const arm = (m, s) => canArm(m, s) ? { ...s, armed:{ a:s.pickA, b:s.pickB } } : s
   // names are on the bout only when one was armed; a match with no lineup out can still be scored
   const win = (m, s, side) => won(m, s) ? s
-    : { bouts:[...s.bouts, { a:s.armed ? s.armed.a : null, b:s.armed ? s.armed.b : null, w:side }], pickA:null, pickB:null, armed:null }
+    : { bouts:[...s.bouts, { a:s.armed ? s.armed.a : null, b:s.armed ? s.armed.b : null, w:side }], pickA:null, pickB:null, armed:null, first:s.first||null }
   // Undo puts the bout back as it stood: the same two, armed
   const undo = s => { if(!s.bouts.length) return s
     const last = s.bouts[s.bouts.length-1], two = last.a && last.b ? { a:last.a, b:last.b } : null
-    return { bouts:s.bouts.slice(0, -1), pickA:last.a, pickB:last.b, armed:two } }
+    return { bouts:s.bouts.slice(0, -1), pickA:last.a, pickB:last.b, armed:two, first:s.first||null } }
+  // WHO PICKS FIRST. The coin toss settles bout 1, then it swaps every bout. s.first is always the bout 1 answer,
+  // so Undo and a refresh keep the order; saying it in a later bout works back to it.
+  const other = k => k==='a' ? 'b' : 'a'
+  const firstNow = s => s.first ? (s.bouts.length % 2 ? other(s.first) : s.first) : null
+  const setFirst = (s, side) => ({ ...s, first: firstNow(s)===side ? null : s.bouts.length % 2 ? other(side) : side })
+  // whose pick it is right now; null when nobody has said who is first, both are in, or the match is over
+  const turn = (m, s) => { const f = firstNow(s), p = k => k==='a' ? s.pickA : s.pickB
+    return !f || won(m, s) ? null : !p(f) ? f : !p(other(f)) ? other(f) : null }
   // The battleroom draws three boxes a side: the starters. A backup who is picked (or has fought in
   // this half) takes the last box whose starter is not in use, so whoever is boxing is always on it.
   const boxes = (st, side, starters) => { const u = used(st, side), p = side==='a' ? st.pickA : st.pickB
@@ -98,5 +106,5 @@
       t.people.push({ name:r.fighter_name, photo:r.photo_url || null, backup:!!r.backup }) }
     return Object.values(T).map(t => ({ ...t, people:t.people.sort((x, y) => x.backup - y.backup || x.name.localeCompare(y.name)) }))
       .sort((x, y) => x.grp.localeCompare(y.grp) || x.name.localeCompare(y.name)) }
-  return { bracket, week, weekPages, rosters, rosterPages, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
+  return { bracket, week, weekPages, rosters, rosterPages, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, firstNow, setFirst, turn, boxes, stamp }
 })

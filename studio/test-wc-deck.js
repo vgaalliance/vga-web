@@ -17,7 +17,7 @@ eq([W.score(s),W.boutNo(M,s),s.armed,s.pickA],[{a:1,b:0},2,null,null],'a win sco
 eq(W.used(s,'a'),['Ronin'],'he is spent')
 eq(W.pick(M,s,'a','Ronin').pickA,null,'and cannot be picked again in bouts 1-3')
 eq(W.used(s,'b'),['Rigid'],'so is the loser')
-eq(W.undo(s),{bouts:[],pickA:'Ronin',pickB:'Rigid',armed:{a:'Ronin',b:'Rigid'}},'undo puts the bout back, armed')
+eq(W.undo(s),{bouts:[],pickA:'Ronin',pickB:'Rigid',armed:{a:'Ronin',b:'Rigid'},first:null},'undo puts the bout back, armed')
 eq(W.undo(W.fresh()),W.fresh(),'undo with nothing scored is a no-op')
 s=bout(M,s,'Lama','Orchard','b'); s=bout(M,s,'Killshot Kev','Boiled One','a')
 eq([W.score(s),W.won(M,s),W.boutNo(M,s)],[{a:2,b:1},null,4],'2-1 is not over')
@@ -90,4 +90,18 @@ eq([ro.map(t=>t.id),ro[0].people.map(p=>p.name)],[['vbma','uba'],['Zed','Ace']],
   eq(q(),[['all','bsc,vbma,uba']],'all of them'); eq(q('A'),[['grp','bsc,vbma']],'a group'); eq(q('uba'),[['team','uba']],'one team')
   eq(q('turns').length,3,'a team at a time'); eq(q('nope'),[['all','bsc,vbma,uba']],'an unknown team is all of them')
   eq([W.rosterPages([], 'A'),W.weekPages({nights:[]},'week')],[[],[]],'nothing to draw, nothing drawn') }
+// who picks first: the toss settles bout 1, then it swaps every bout
+{ const m={team_a:'uba',team_b:'cca'}, play=(s,a,b,w)=>W.win(m,W.arm(m,W.pick(m,W.pick(m,s,'a',a),'b',b)),w)
+  let s=W.fresh(); eq([W.turn(m,s),W.firstNow(s)],[null,null],'nobody is first until somebody says so')
+  s=W.setFirst(s,'b'); eq(W.turn(m,s),'b','the toss winner is on the clock')
+  s=W.pick(m,s,'b','X'); eq(W.turn(m,s),'a','then the other team answers')
+  eq(W.turn(m,W.pick(m,s,'b','X')),'b','taking a pick back gives the turn back')
+  eq(W.turn(m,W.pick(m,s,'a','Y')),null,'both in: nobody is on the clock')
+  let t=play(W.setFirst(W.fresh(),'b'),'Y','X','a'); eq(W.turn(m,t),'a','bout 2 swaps')
+  eq(W.firstNow(W.undo(t)),'b','Undo puts bout 1 back in its order')
+  eq(W.firstNow(play(t,'Y2','X2','b')),'b','bout 3 swaps back')
+  let u=W.setFirst(t,'b'); eq([W.firstNow(u),W.firstNow(play(u,'Y2','X2','b'))],['b','a'],'changed by hand mid-match, it swaps on from there')
+  eq(W.firstNow(W.setFirst(t,'a')),null,'tapping the same team again clears it')
+  eq(W.turn({...m,sudden:true},t),null,'a won match has nobody on the clock')
+  eq(W.turn(m,{bouts:[],pickA:null,pickB:null,armed:null}),null,'a match saved before this existed still loads') }
 console.log(bad?`${bad} of ${n} FAILED`:`all ${n} passed`); process.exit(bad?1:0)

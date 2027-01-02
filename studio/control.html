@@ -623,7 +623,7 @@
     <h4 class="only-uba no-wc">TALE OF THE TAPE — bout intro</h4>
     <div class="row only-battle" style="margin-bottom:10px">
       <button onclick="mnTimer()">Start 2:00 pick clock</button>
-      <button class="hide" onclick="send({type:'pickbar', d:{ timer:null }})">Clear pick clock</button>
+      <button class="hide" onclick="mnTimerOff()">Clear pick clock</button>
       <button onclick="fireCoin()">🪙 Coin toss</button>
     </div>
     <h5><span class="only-uba">The tape — arm a bout, or type both names</span><span
@@ -936,7 +936,7 @@
 <!-- ?v= : a browser keeps these files for ten minutes, so bump it in BOTH pages whenever one changes -->
 <script src="rank-core.js?v=5"></script>
 <script src="corner-core.js?v=5"></script>
-<script src="wc-deck-core.js?v=3"></script>
+<script src="wc-deck-core.js?v=4"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -1651,7 +1651,8 @@ window.mnReset=()=>{
   mnPush(); mnStateDraw()
 }
 
-window.mnTimer=()=>send({type:'pickbar', d:{ timer:120 }})
+window.mnTimer=()=>{ WC.clock = EV==='wc' && !!WC.m; send({type:'pickbar', d:{ timer:120 }}) }
+window.mnTimerOff=()=>{ WC.clock=false; send({type:'pickbar', d:{ timer:null }}) }
 
 /* ROUND — deck-owned so there is one source of truth. The clock used to derive
    it from the score, which meant any manual pick would be overwritten by the
@@ -2451,7 +2452,7 @@ window.setEv=ev=>{
    The rules are wc-deck-core.js. The armed two are also laid into UBA.bouts as a card of one
    bout, which is what every other button here already reads: the clock, the names, auto rounds,
    the tape, Next up, the name bars. Kept per match on this computer, so a refresh loses nothing. */
-const WC={ all:[], lineups:[], m:null, s:null }
+const WC={ all:[], lineups:[], m:null, s:null, clock:false }
 const wcKey=id=>'vga-wc-'+id
 const wcSay=t=>{ const e=document.getElementById('wcSays'); if(e) e.textContent=t||'' }
 const wcEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
@@ -2516,12 +2517,18 @@ function wcSync(extra){ const a=WC.s.armed; UBA.name='Winter Cup 2'
   try{ localStorage.setItem(wcKey(WC.m.id), JSON.stringify(WC.s)) }catch(e){}
   wcPush(extra) }
 // the battleroom (pick-bar.html): the three boxes a side, who is picked, who is spent, the score
-function wcPush(extra){ const st=WCCORE.stamp(WC.m,WC.s)
+function wcPush(extra){ const st=WCCORE.stamp(WC.m,WC.s), LR={a:'L',b:'R'}, t=WCCORE.turn(WC.m,WC.s)
+  if(extra&&'timer' in extra) WC.clock=extra.timer!=null
   const side=k=>WCCORE.boxes(WC.s,k,wcSide(k).filter(f=>f.role==='starter').map(f=>f.fighter_name)), L=side('a'), R=side('b')
   send({type:'pickbar', d:{ teamA:st.a, teamB:st.b, left:L.names, right:R.names, scoreA:st.sa, scoreB:st.sb,
-    pickL:L.pick, pickR:R.pick, usedL:L.used, usedR:R.used, won: st.won==='a'?'L':st.won==='b'?'R':null, ...extra }}) }
+    pickL:L.pick, pickR:R.pick, usedL:L.used, usedR:R.used, won: st.won==='a'?'L':st.won==='b'?'R':null,
+    turn:LR[t]||null, first:LR[WCCORE.firstNow(WC.s)]||null, ...extra }}) }
 window.wcChip=(side,i)=>{ const f=wcSide(side)[i]; if(!f||!WC.s) return
-  WC.s=WCCORE.pick(WC.m,WC.s,side,f.fighter_name); wcSync(); wcDraw() }
+  const was=WCCORE.turn(WC.m,WC.s); WC.s=WCCORE.pick(WC.m,WC.s,side,f.fighter_name)
+  // the pick clock follows the turn: one rep is in, so the other gets a full two minutes
+  const now=WCCORE.turn(WC.m,WC.s); wcSync(WC.clock&&now&&now!==was ? {timer:120} : undefined); wcDraw() }
+window.wcFirst=side=>{ if(!WC.m) return; const was=WCCORE.turn(WC.m,WC.s); WC.s=WCCORE.setFirst(WC.s,side)
+  const now=WCCORE.turn(WC.m,WC.s); wcSync(WC.clock&&now&&now!==was ? {timer:120} : undefined); wcDraw() }
 window.wcArm=()=>{ if(!WC.m||!WCCORE.canArm(WC.m,WC.s)) return
   if(tapeOn || LAST_TAPE.on){ send({type:'tape', on:false}); setTapeBtn(false) }
   WC.s=WCCORE.arm(WC.m,WC.s); wcSync({timer:null})   // both picks are in: the pick clock is done
@@ -2562,7 +2569,11 @@ function wcDraw(){
       <div class="mnchips">${L.length?L.map((f,i)=>`<span class="mnchip${f.fighter_name===p?' picked':''}${used.includes(f.fighter_name)?' used':''}${f.role==='backup'?' bench':''}" ${f.role==='backup'?'title="backup"':''} onclick="wcChip('${k}',${i})">${wcEsc(f.fighter_name)}</span>`).join(''):'<span style="font-size:16px">lineup not out yet: type the names under Clock</span>'}</div>
       <button class="mnwin" ${w?'disabled':''} onclick="wcWin('${k}')">WIN — ${wcEsc(wcTeam(m,k))}</button></div>` }
   const armed=s.armed&&s.armed.a===s.pickA&&s.armed.b===s.pickB
-  pit.innerHTML=`<div class="wcsay">${wcEsc(st.line)}${s.armed?' · ON THE CLOCK: '+wcEsc(s.armed.a)+' v '+wcEsc(s.armed.b):''}</div>`+col('a')+col('b')
+  const f=WCCORE.firstNow(s), t=WCCORE.turn(m,s)
+  const order=w?'':`<div class="row" style="align-items:center"><button onclick="fireCoin()">🪙 Coin toss</button><span style="color:var(--gdim);font-size:16px">picks first, bout ${WCCORE.boutNo(m,s)}:</span>${['a','b'].map(k=>`<button class="${f===k?'active':''}" onclick="wcFirst('${k}')">${wcEsc(wcTeam(m,k))}</button>`).join('')}
+      <button onclick="mnTimer()">⏱ Start pick clock</button><button class="hide" onclick="mnTimerOff()">Clear clock</button></div>
+    <div style="color:var(--gdim);font-size:15px">${t?wcEsc(wcTeam(m,t))+(t===f?' PICKS NOW':' ANSWERS NOW')+(s.bouts.length?'':' · it swaps every bout by itself'):f?'both picks are in':'toss the coin, then tap the team that picks first'}</div>`
+  pit.innerHTML=`<div class="wcsay">${wcEsc(st.line)}${s.armed?' · ON THE CLOCK: '+wcEsc(s.armed.a)+' v '+wcEsc(s.armed.b):''}</div>`+order+col('a')+col('b')
     +`<div class="row"><button class="${armed?'active':''}" ${WCCORE.canArm(m,s)?'':'disabled style="opacity:.4"'} onclick="wcArm()">▶ ${armed?'ARMED (send again)':'ARM THIS BOUT'}</button>
       <button class="hide" ${s.bouts.length?'':'disabled style="opacity:.4"'} onclick="wcUndo()">↩ Undo last win</button></div>`
 }
