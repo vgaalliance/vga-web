@@ -1576,6 +1576,11 @@ const seriesMark = () => { try { return CSN.brand || null } catch(e){ return nul
 const tapeMark = () => isSolo() ? (seriesMark() || soloMark()) : 'UBAe'
 
 function mnPush(){
+  // The round buttons, auto rounds and ARM all come through here. In the Winter Cup the battleroom
+  // belongs to wcPush: this one would send an empty UBAe match and wipe the pictures, picks and score.
+  if(EV==='wc') return
+  // no match loaded: the clock still needs the round, and nobody needs an empty lineup
+  if(!MN.id){ send({type:'pickbar', d:{ round:MN.round }}); return }
   send({type:'pickbar', d:{ split:SPLIT_NAME, teamA:MN.a, teamB:MN.b,
     left:(MN.lineups[MN.a]||{}).starters||[], right:(MN.lineups[MN.b]||{}).starters||[],
     backupL:(MN.lineups[MN.a]||{}).backups||[], backupR:(MN.lineups[MN.b]||{}).backups||[],

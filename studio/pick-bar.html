@@ -904,18 +904,24 @@ arcadeLoop();
   // wipes the newer one (seen live: typing two names back to back).
   let _photoP=null
   // the team league's roster and everybody's profile card: a Winter Cup side is mostly
-  // people who are in no UBAe team. A failed read is not kept, so the next push tries again.
-  const photoMap=()=>_photoP||(_photoP=Promise.all([
+  // people who are in no UBAe team. A failed read is tried again each second, 5 times, before the
+  // blanks go up; it is not kept, so the next push tries again.
+  const photoMap=(tries=5)=>_photoP||(_photoP=readPhotos(tries))
+  const readPhotos=tries=>Promise.all([
       _sb.from('fighter_cards').select('display_name,profile_photo_thumb_url').not('profile_photo_thumb_url','is',null),
       _sb.from('ubae_fighter_records').select('stage_name,photo_thumb_url') ]).then(([c,u])=>{
-      if(c.error||u.error) _photoP=null
+      if(c.error||u.error){
+        if(tries>1) return new Promise(r=>setTimeout(r,1000)).then(()=>readPhotos(tries-1))
+        _photoP=null
+      }
       const m={}
       ;(c.data||[]).forEach(r=>{ m[String(r.display_name).toLowerCase()]=r.profile_photo_thumb_url })
       ;(u.data||[]).forEach(r=>{ if(r.photo_thumb_url) m[r.stage_name.toLowerCase()]=r.photo_thumb_url })
       return m
-    }))
+    })
+  photoMap()   // read before the first match is loaded, so the faces land with the names
   const setPortraits=async(sideId,names)=>{
-    if(!names) return
+    if(!names||!names.length) return   // an empty list leaves the names alone (see fill), so it leaves the faces too
     const map=await photoMap()
     cards(sideId).forEach((cd,i)=>{
       const port=cd.querySelector('.portrait'), ph=cd.querySelector('.p-photo')
