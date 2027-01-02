@@ -77,11 +77,26 @@
     // matches that share one start time are played in order, so only the first can carry the clock time
     for(const n of nights) n.matches.forEach((m, i) => { m.follows = i > 0 && m.at===n.matches[i-1].at })
     return { title: w===2 ? 'The Final 4' : 'Week ' + (w + 1), nights } }
+  // WHICH VERSION OF THE SCHEDULE: 'week' = every night on one screen, 'night1' / 'night2', a match id for that
+  // match alone, 'turns' = one night at a time. Something that is not on this week falls back to the whole week.
+  const weekPages = (W, opt) => { const N = W.nights, night = n => ({ kind:'night', nights:[n] })
+    if(!N.length) return []
+    if(opt==='turns') return N.map(night)
+    const k = /^night(\d)$/.exec(opt || ''); if(k && N[k[1]-1]) return [night(N[k[1]-1])]
+    for(const n of N){ const m = n.matches.find(x => x.id===opt); if(m) return [{ kind:'one', nights:[{ ...n, matches:[m] }] }] }
+    return [{ kind:'week', nights:N }] }
+  // WHICH VERSION OF THE ROSTERS: 'all' eight on one screen, 'A' / 'B' a group, a team id for that team alone,
+  // 'turns' = one team at a time.
+  const rosterPages = (T, opt) => { const one = t => ({ kind:'team', title:'The Teams', teams:[t] })
+    if(!T.length) return []
+    if(opt==='turns') return T.map(one)
+    const g = T.filter(t => t.grp===opt); if(opt && g.length) return [{ kind:'grp', title:'Group '+opt, teams:g }]
+    const t = T.find(x => x.id===opt); return [t ? one(t) : { kind:'all', title:'The Teams', teams:T }] }
   // THE ROSTERS SCREEN: group A's four teams, then group B's; fighters first, backups last.
   const rosters = rows => { const T = {}
     for(const r of rows){ const t = T[r.team_id] = T[r.team_id] || { id:r.team_id, grp:r.grp || '', name:short(r.team_name), color:COLORS[r.team_id] || '#FFFFFF', people:[] }
       t.people.push({ name:r.fighter_name, photo:r.photo_url || null, backup:!!r.backup }) }
     return Object.values(T).map(t => ({ ...t, people:t.people.sort((x, y) => x.backup - y.backup || x.name.localeCompare(y.name)) }))
       .sort((x, y) => x.grp.localeCompare(y.grp) || x.name.localeCompare(y.name)) }
-  return { bracket, week, rosters, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
+  return { bracket, week, weekPages, rosters, rosterPages, COLORS, fresh, short, need, total, score, won, boutNo, used, pick, canArm, arm, win, undo, boxes, stamp }
 })

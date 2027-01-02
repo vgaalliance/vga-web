@@ -290,41 +290,48 @@
   /* ── WINTER CUP ROSTERS + SCHEDULE ── the bracket's look: violet headers, team colours, pale name strips */
   #v-cuprosters .title,#v-cupweek .title{margin-bottom:14px;text-shadow:0 3px 0 rgba(28,16,84,.55);}
   #v-cuprosters .eyebrow,#v-cupweek .eyebrow{color:#35208F;text-shadow:none;}
-  .cup-face{position:relative;overflow:hidden;background:radial-gradient(90% 80% at 50% 25%,#A997FF,#5A45BE 75%,#46339F);display:flex;align-items:center;justify-content:center;color:#E6DEFF;font-weight:900;}
-  .cup-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;}
-  .cup-face .sil{position:absolute;inset:0;background:rgba(40,24,112,.75);-webkit-mask:url('assets/avatar-blank-left.png') top 14px center/auto 190% no-repeat;mask:url('assets/avatar-blank-left.png') top 14px center/auto 190% no-repeat;}
-  /* two teams at a time, one full row each: everybody the same height, so every face is the same size */
-  #cupRosters{display:flex;flex-direction:column;gap:20px;width:1640px;}
-  .cr-team{animation:crIn .6s cubic-bezier(.16,1,.3,1) both;} .cr-team + .cr-team{animation-delay:.12s;}
-  @keyframes crIn{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
-  .cr-h{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 20px;background:var(--tc);color:#22175E;font-weight:900;font-size:48px;letter-spacing:.02em;}
-  .cr-h i{font-style:normal;font-size:26px;letter-spacing:.08em;}
-  .cr-g{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;padding-top:8px;height:324px;}
-  .cr-p{display:flex;flex-direction:column;min-width:0;position:relative;box-shadow:0 8px 20px rgba(20,8,70,.45);}
-  .cr-p .cup-face{flex:1;min-height:0;}
-  .cr-p b,.cw-p b{display:flex;align-items:center;justify-content:center;height:25px;background:linear-gradient(180deg,#FBF9FF,#CFC4FF);color:#22175E;font-weight:900;font-size:19px;white-space:nowrap;overflow:hidden;}
-  .cr-p b{height:46px;font-size:32px;padding:0 6px;border-bottom:6px solid var(--tc);}
-  .cr-p em{position:absolute;left:0;top:0;background:#FFD76A;color:#22175E;font-style:normal;font-weight:900;font-size:20px;line-height:28px;padding:0 10px;letter-spacing:.04em;}
-  /* one night a page: each match is a full-width row, a team either side of the time */
-  #cupWeek{display:flex;flex-direction:column;gap:18px;width:1640px;height:792px;}
-  .cw-m{flex:1;min-height:0;display:grid;grid-template-columns:1fr 230px 1fr;background:rgba(53,32,143,.9);box-shadow:0 8px 20px rgba(20,8,70,.45);animation:crIn .6s cubic-bezier(.16,1,.3,1) both;}
-  .cw-m + .cw-m{animation-delay:.12s;}
-  .cw-side{display:flex;flex-direction:column;min-width:0;min-height:0;}
-  .cw-s{display:flex;align-items:center;justify-content:center;height:62px;flex:none;padding:0 16px;background:var(--tc,#5E49C4);color:#22175E;font-weight:900;font-size:50px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;}
-  .cw-m.bare .cw-s{flex:1;font-size:84px;} .cw-s.open,.cw-m.bare .cw-s.open{color:#E6DEFF;font-size:32px;letter-spacing:.03em;} .cw-side.lost{opacity:.5;}
-  .cw-f{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;padding:8px;}
-  .cw-p{display:flex;flex-direction:column;min-width:0;min-height:0;} .cw-p .cup-face{flex:1;min-height:0;} .cw-p b{height:44px;font-size:32px;padding:0 6px;}
-  .cw-c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#2A1878;color:#fff;font-weight:900;text-align:center;}
-  .cw-c i{font-style:normal;font-size:26px;letter-spacing:.06em;color:#D9CEFF;line-height:1.05;} .cw-c strong{font-size:84px;line-height:.95;} .cw-c u{text-decoration:none;font-size:40px;line-height:1;color:#FFD76A;}
+  /* One drawing for every size: people cut out on their team's colour, shoulder to shoulder.
+     --h is how tall they stand, --w how wide one of them is. Never a background behind the whole
+     screen: it is see-through on purpose, the operator puts their own behind it in OBS. */
+  .cu-crowd{position:relative;height:var(--h);}
+  .cu-crowd > *{position:absolute;bottom:0;width:var(--w);height:100%;object-fit:cover;object-position:top center;filter:drop-shadow(0 0 10px rgba(30,10,90,.45));-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);}
+  .cu-crowd > .sil{background:rgba(52,24,130,.85);filter:none;-webkit-mask:url('assets/avatar-blank-left.png') top center/auto 175% no-repeat;mask:url('assets/avatar-blank-left.png') top center/auto 175% no-repeat;}
+  .cu-name{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#FBF9FF,#CFC4FF);color:#22175E;font-weight:900;text-transform:uppercase;white-space:nowrap;overflow:hidden;padding:0 8px;}
+  .cu-snow{position:relative;} .cu-snow::before{content:'';position:absolute;z-index:3;left:0;right:0;top:-9px;height:13px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 14' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 14L0 5C30 5 30 8 60 8C78 8 78 2 97 2C140 2 140 7 183 7C217 7 217 3 251 3C271 3 271 3 291 3C323 3 323 7 356 7C375 7 375 6 394 6C435 6 435 2 477 2C509 2 509 8 541 8C567 8 567 4 600 4C640 4 640 7 680 7C720 7 720 3 760 3C780 3 780 5 800 5L800 14Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;}
 
-  /* snow lying on the team bars and at everybody's feet. Never a background: this screen is see-through
-     on purpose, the operator puts their own behind it in OBS */
-  .cr-h,.cw-s{position:relative;}
-  .cr-h::before,.cw-s::before{content:'';position:absolute;left:0;right:0;top:-10px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 14' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 14L0 5C30 5 30 8 60 8C78 8 78 2 97 2C140 2 140 7 183 7C217 7 217 3 251 3C271 3 271 3 291 3C323 3 323 7 356 7C375 7 375 6 394 6C435 6 435 2 477 2C509 2 509 8 541 8C567 8 567 8 593 8C638 8 638 2 683 2C720 2 720 2 758 2C779 2 779 8 800 8L800 14Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 1px rgba(40,20,110,.45));}
-  .cw-s{overflow:visible;}
-  #v-cuprosters .cup-face,#v-cupweek .cup-face{background:radial-gradient(75% 60% at 50% 34%,rgba(255,255,255,.75),rgba(255,255,255,0) 75%),linear-gradient(180deg,rgba(60,30,150,.1) 30%,rgba(44,24,120,.75)),var(--tc,#7A66D6);}
-  .cup-face::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 26L0 13C24 13 24 12 49 12C74 12 74 8 100 8C139 8 139 4 179 4C208 4 208 11 237 11C238 11 238 7 240 7L240 26Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;}
-  .cup-face .sil{background:rgba(44,24,120,.82);}
+  /* THIS WEEK: the whole week (a night a column), one night, or one match, all the same card */
+  .cupw{width:1640px;height:792px;display:grid;gap:22px;}
+  .cupw.k-week{grid-template-columns:1fr 1fr;} .cw-col{display:flex;flex-direction:column;gap:20px;min-width:0;}
+  .cw-day{height:50px;display:flex;align-items:center;justify-content:center;background:#4A34B4;color:#fff;font-weight:900;font-size:36px;letter-spacing:.05em;text-transform:uppercase;}
+  .cw-m{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 10px 26px rgba(20,8,70,.45);}
+  .cw-side{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow:hidden;background:radial-gradient(70% 70% at 50% 40%,rgba(255,255,255,.6),rgba(255,255,255,0) 75%),linear-gradient(180deg,rgba(60,30,150,0) 45%,rgba(44,24,120,.6)),var(--tc,#7A66D6);}
+  .cw-side.open{background:linear-gradient(180deg,#6B54CC,#4A36A6);}
+  .cw-side.lost{filter:saturate(.35) brightness(.72);}
+  .cw-tn{position:relative;z-index:2;flex:none;height:var(--th);display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;padding:0 12px;font-size:var(--tf);background:#35208F;border-top:8px solid var(--tc,#7A66D6);}
+  .cw-side.open .cw-tn,.cw-m.bare .cw-tn{flex:1;height:auto;border-top:0;background:none;text-shadow:0 4px 0 rgba(44,24,120,.55);margin-right:calc(var(--cw)/2);font-size:calc(var(--tf)*1.3);}
+  .cw-m.bare .cw-side + .cw-side .cw-tn{margin:0 0 0 calc(var(--cw)/2);}
+  .cw-m .cw-side.open .cw-tn{font-size:calc(var(--tf)*.6);color:#E6DEFF;text-shadow:none;}
+  .cw-crowd{position:relative;z-index:1;margin:auto calc(var(--cw)/2 - 16px) 0 0;} .cw-side + .cw-side .cw-crowd{margin:auto 0 0 calc(var(--cw)/2 - 16px);}
+  .cw-ns{position:relative;z-index:2;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;background:#35208F;padding-top:4px;} .cw-ns .cu-name{height:var(--nh);font-size:var(--nf);}
+  .cw-c{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:var(--cw);padding:12px 14px 10px;background:#2A1878;border:4px solid #fff;color:#fff;font-weight:900;text-align:center;line-height:1;white-space:nowrap;}
+  .cw-c i{font-style:normal;font-size:calc(var(--cw)*.13);letter-spacing:.05em;color:#D9CEFF;} .cw-c strong{font-size:calc(var(--cw)*.46);line-height:.92;} .cw-c u{text-decoration:none;font-size:calc(var(--cw)*.2);color:#FFD76A;}
+  .cupw.k-week .cw-m{--h:232px;--w:196px;--tf:48px;--th:62px;--nh:42px;--nf:25px;--cw:138px;}
+  .cupw.k-night .cw-m{--h:254px;--w:256px;--tf:54px;--th:68px;--nh:54px;--nf:38px;--cw:210px;} .cupw.k-night{display:flex;flex-direction:column;}
+  .cupw.k-one .cw-m{--h:580px;--w:376px;--tf:96px;--th:120px;--nh:72px;--nf:46px;--cw:270px;}
+
+  /* THE ROSTERS: all eight teams, one group, or one team */
+  .cupr{width:1640px;height:792px;display:grid;gap:20px;}
+  .cupr.k-all{grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:22px 16px;} .cupr.k-grp{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;}
+  .cr-t{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;box-shadow:0 10px 26px rgba(20,8,70,.45);background:radial-gradient(70% 60% at 50% 25%,rgba(255,255,255,.6),rgba(255,255,255,0) 75%),linear-gradient(180deg,rgba(60,30,150,0) 30%,rgba(44,24,120,.55)),var(--tc);}
+  .cr-t > .cu-crowd{margin-top:auto;}
+  .cr-h{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;background:#2A1878;color:#fff;font-weight:900;padding:0 14px;border-left:12px solid var(--tc);white-space:nowrap;}
+  .cr-h i{font-style:normal;color:var(--tc);letter-spacing:.04em;}
+  .cr-ns{position:relative;z-index:2;display:grid;gap:3px;background:#35208F;padding-top:3px;} .cr-ns .cu-name{position:relative;}
+  .cu-name.bkup{background:linear-gradient(180deg,#FFE9A6,#FFD76A);}
+  .cupr.k-all .cr-t{--h:156px;--w:132px;} .cupr.k-all .cr-h{height:50px;font-size:40px;} .cupr.k-all .cr-h i{font-size:22px;} .cupr.k-all .cr-ns{grid-template-columns:1fr 1fr;} .cupr.k-all .cu-name{height:33px;font-size:23px;}
+  .cupr.k-grp .cr-t{--h:210px;--w:186px;} .cupr.k-grp .cr-h{height:60px;font-size:50px;} .cupr.k-grp .cr-h i{font-size:27px;} .cupr.k-grp .cr-ns{grid-template-columns:repeat(3,1fr);} .cupr.k-grp .cu-name{height:35px;font-size:27px;}
+  .cupr.k-team .cr-t{--h:600px;--w:330px;} .cupr.k-team .cr-h{height:104px;font-size:96px;} .cupr.k-team .cr-h i{font-size:44px;} .cupr.k-team .cr-ns{grid-template-columns:repeat(var(--n),1fr);} .cupr.k-team .cu-name{height:62px;font-size:36px;}
+  .cr-key{position:absolute;right:0;bottom:12px;font-weight:900;font-size:24px;letter-spacing:.04em;color:#22175E;background:#FFD76A;padding:2px 14px;} #v-cuprosters,#v-cupweek{position:relative;}
 
   /* ── playoff bracket — the same six teams, drawn as the road ──────────
      Two bands (winners over losers), the play-in hanging off the left and the
@@ -1469,6 +1476,7 @@
   </div>
   <div id="status">standby: connecting…</div>
 
+
   <div id="stage">
     <div class="view" id="v-standings">
       <div class="eyebrow splitlbl">UBAe · Summer Split</div>
@@ -1553,6 +1561,7 @@
       <div class="eyebrow">VGA · WINTER CUP 2</div>
       <div class="title sm" id="cupRosT">The Teams</div>
       <div id="cupRosters"></div>
+      <div class="cr-key">GOLD = BACKUP</div>
     </div>
     <div class="view" id="v-cupweek">
       <div class="eyebrow" id="cupWeekE">VGA · WINTER CUP 2</div>
@@ -1760,7 +1769,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="playoff-core.js"></script>
-<script src="wc-deck-core.js?v=2"></script>
+<script src="wc-deck-core.js?v=3"></script>
 <script src="ladder-core.js"></script>
 <script src="../replay-link.js?v=4"></script>
 <script>
@@ -3522,7 +3531,7 @@ function showView(el){
 }
 
 let autoRun=0   // bumped by every show(): an auto-cycle still waiting on its first read must not start over a newer press
-function show(view, league, exclude){
+function show(view, league, exclude, pick){
   // Pressing the poster button before either file exists would put a heading
   // with nothing under it on air. The rotation already skips the scene; an
   // explicit press has to as well, because the button gives no sign that the
@@ -3542,7 +3551,9 @@ function show(view, league, exclude){
   hideAll()
   if(view==='off'||!view) return
   if(view==='auto'){
-    let list = league==='gfl' ? VIEWS_GFL : league==='uba' ? VIEWS_UBA : league==='wc' ? VIEWS_WC : VIEWS
+    // the deck can name the screens and how long each one stays (Winter Cup)
+    const named=pick && Array.isArray(pick.views) && pick.views.length ? pick.views.filter(v=>$('v-'+String(v).split(':')[0])) : null
+    let list = named && named.length ? named : league==='gfl' ? VIEWS_GFL : league==='uba' ? VIEWS_UBA : league==='wc' ? VIEWS_WC : VIEWS
     if(CSH.eventId && (document.documentElement.dataset.series==='cs' ? CSH.mode==='cs'
         : (league==='gfl' && CSH.mode==='gfl') || (league==='uba' && CSH.mode==='uba')))
       list=['cshome', ...list.filter(v=>v!=='card')]
@@ -3558,11 +3569,11 @@ function show(view, league, exclude){
       const card=$('cardTitle').textContent.trim()
       return showNextEv(exclude || (card && card!=='The Card' ? card : null)).catch(()=>{})
     }
-    let i=0; const step=()=>{ hideAll(); showView($('v-'+list[i%list.length])); i++
+    let i=0; const step=()=>{ hideAll(); showView($('v-'+cupOpt(list[i%list.length]))); i++
       if(list[i%list.length]==='nextev') fillNext() }
-    fillNext().then(()=>{ if(run!==autoRun) return; step(); cycle=setInterval(step,15000) })
+    fillNext().then(()=>{ if(run!==autoRun) return; step(); if(list.length>1) cycle=setInterval(step, pick && pick.secs>=5 && pick.secs<=120 ? pick.secs*1000 : 15000) })
     return }
-  showView($('v-'+view))
+  showView($('v-'+cupOpt(view)))
 }
 
 /* ── WINTER CUP BRACKET ── read on load and every 15 seconds, so a result entered on the Tournament
@@ -3571,43 +3582,67 @@ const CUP_AT = { A1:[0,44], A2:[0,214], AW:[342,44], AL:[342,214], ASD:[684,129]
   SF1:[1026,129], SF2:[1026,537], FINAL:[1368,270], F3:[1368,537] }
 let cupWas = '', cupTeams = null
 const cupEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
-// no photo (or one that fails) is the same dark silhouette the battleroom uses
-const cupFace = p => `<div class="cup-face">${p.photo ? `<img src="${cupEsc(p.photo)}" onerror="this.outerHTML='<div class=sil></div>'">` : '<div class="sil"></div>'}</div>`
 // a long name shrinks to its strip, never cut. Measured only while the screen is up (a hidden one has no width).
-function cupFit(id){ document.querySelectorAll(`#${id}.on .cr-p b, #${id}.on .cw-p b, #${id}.on .cw-s`).forEach(b => { b.style.fontSize = ''
-  let n = parseFloat(getComputedStyle(b).fontSize); while(b.scrollWidth > b.clientWidth && n > 9) b.style.fontSize = (n -= .5) + 'px' }) }
+function cupFit(id){ document.querySelectorAll(`#${id}.on .cu-name, #${id}.on .cw-tn`).forEach(b => { b.style.fontSize = ''
+  let n = parseFloat(getComputedStyle(b).fontSize); while(b.scrollWidth > b.clientWidth && n > 9) b.style.fontSize = (n -= 1) + 'px' }) }
+// People standing shoulder to shoulder, spread evenly over the width, the middle ones in front.
+// The cut-out is a 300px square; `big` asks for the full picture and falls back to the square.
+const cupCrowd = (people, big) => { const n = people.length, mid = (n - 1) / 2
+  return `<div class="cu-crowd">${people.map((p, i) => { const at = n < 2 ? 50 : i / (n - 1) * 100
+    const s = `left:calc((100% - var(--w)) * ${at / 100});z-index:${Math.round(10 - Math.abs(i - mid) * 2)}`
+    if(!p.photo) return `<div class="sil" style="${s}"></div>`
+    const sq = cupEsc(p.photo), src = big ? sq.replace('/square/', '/') : sq
+    return `<img style="${s}" src="${src}" onerror="if(this.src!=='${sq}')this.src='${sq}';else this.outerHTML='<div class=sil style=\\'${s}\\'></div>'">` }).join('')}</div>` }
+const cupNames = people => people.map(p => `<div class="cu-name${p.backup ? ' bkup' : ''}">${cupEsc(p.name)}</div>`).join('')
+// The full pictures (1.5 MB each) are asked for before they are needed, so a team or a match opens with its people in it.
+const cupGot = new Map()
+const cupAhead = photos => photos.filter(Boolean).forEach(u => { const f = u.replace('/square/', '/'); if(!cupGot.has(f)){ const im = new Image(); im.src = f; cupGot.set(f, im) } })
+// Turning the page of a screen that is up: each old card shuts and the new one opens in its place (the
+// standby motion, FX in standby-new.js). Without that file the page simply changes.
+function cupSwap(box, cls, html, turn){
+  const old = box.lastElementChild, page = document.createElement('div')
+  page.className = cls; page.innerHTML = html
+  if(!turn || !old || !window.FX){ box.replaceChildren(page); return }
+  const cards = el => [...el.querySelectorAll('.cw-m,.cr-t')]
+  box.replaceChildren(old, page); box.style.position = 'relative'; old.style.cssText = 'position:absolute;inset:0'
+  const go = FX.page(cards(old), cards(page))
+  setTimeout(() => { go.an.forEach(a => a.cancel()); old.remove() }, go.ms + 60) }
+// A screen's pages, for the choice the deck sent. 'turns' goes round one at a time, 7.5 seconds each.
 let cupRoWas = '', cupWkWas = ''
-// Two teams a page, turning every 7.5 seconds: in the auto rotation (15 seconds a screen) that is one
-// group per visit and the other group the next time; left up from the deck it goes round all eight.
-let CR = { teams:[], page:0, timer:null }
+let CR = { teams:[], opt:'all', page:0, timer:null }, CW = { W:null, people:[], opt:'week', page:0, timer:null }
 function drawCupRosters(rows){ const k = JSON.stringify(rows); if(k === cupRoWas) return; cupRoWas = k
   CR.teams = WCCORE.rosters(rows); drawCupPage() }
-function drawCupPage(){ const pages = Math.ceil(CR.teams.length / 2); if(!pages) return
-  CR.page %= pages; const two = CR.teams.slice(CR.page * 2, CR.page * 2 + 2)
-  $('cupRosT').textContent = two.every(t => t.grp && t.grp === two[0].grp) ? 'Group ' + two[0].grp : 'The Teams'
-  $('cupRosters').innerHTML = two.map(t => `<div class="cr-team" style="--tc:${t.color}"><div class="cr-h">${cupEsc(t.name)}<i>${t.people.length} FIGHTERS</i></div>
-    <div class="cr-g" style="--n:${t.people.length}">${t.people.map(p => `<div class="cr-p">${cupFace(p)}<b>${cupEsc(p.name)}</b>${p.backup ? '<em>BACKUP</em>' : ''}</div>`).join('')}</div></div>`).join('')
+function drawCupPage(wipe){ const P = WCCORE.rosterPages(CR.teams, CR.opt); if(!P.length) return
+  const p = P[CR.page %= P.length]
+  $('cupRosT').textContent = p.title
+  const tile = (t, big) => `<div class="cr-t" style="--tc:${t.color};--n:${t.people.length}"><div class="cr-h cu-snow"><span>${cupEsc(t.name)}</span><i>${p.kind === 'team' ? 'GROUP ' + t.grp + ' · ' : ''}${t.people.length} FIGHTERS</i></div>${cupCrowd(t.people, big)}<div class="cr-ns">${cupNames(t.people)}</div></div>`
+  cupSwap($('cupRosters'), 'cupr k-' + p.kind, p.teams.map(t => tile(t, p.kind === 'team')).join(''), wipe)
+  const next = P[(CR.page + 1) % P.length]; if(P.length > 1 && next.kind === 'team') cupAhead(next.teams[0].people.map(x => x.photo))
   cupFit('v-cuprosters') }
-function cupRosStart(){ clearInterval(CR.timer); drawCupPage()
-  CR.timer = setInterval(() => { CR.page++; if(!$('v-cuprosters').classList.contains('on')){ clearInterval(CR.timer); return } drawCupPage() }, 7500) }
-// One night a page, 7.5 seconds each; it opens on the first night with a match still to play.
-let CW = { W:null, people:[], page:0, timer:null }
+function cupRosStart(){ clearInterval(CR.timer); CR.page = 0; drawCupPage()
+  if(WCCORE.rosterPages(CR.teams, CR.opt).length > 1) CR.timer = setInterval(() => { if(!$('v-cuprosters').classList.contains('on')){ clearInterval(CR.timer); return } CR.page++; drawCupPage(true) }, 7500) }
 function drawCupWeek(rows, lineups, people){ const k = JSON.stringify([rows, lineups, people.length]); if(k === cupWkWas) return; cupWkWas = k
-  CW.W = WCCORE.week(rows, lineups); CW.people = people; drawCupNight() }
-function drawCupNight(){ const W = CW.W; if(!W || !W.nights.length) return
-  const n = W.nights[CW.page %= W.nights.length], et = (at, o) => new Date(at).toLocaleString('en-US', { timeZone:'America/New_York', ...o })
-  const clock = at => et(at, { hour:'numeric', minute:'2-digit' }).replace(':00', '') + ' ET'
-  const photo = x => (CW.people.find(p => p.fighter_name === x) || {}).photo_url || null
-  const side = (s, L) => `<div class="cw-side ${s.state}" ${s.color ? `style="--tc:${s.color}"` : ''}><div class="cw-s ${s.state}">${cupEsc(s.name)}</div>${L ? `<div class="cw-f" style="--n:${L.length}">${
-    L.map(x => `<div class="cw-p">${cupFace({ name:x, photo:photo(x) })}<b>${cupEsc(x)}</b></div>`).join('')}</div>` : ''}</div>`
-  $('cupWeekE').textContent = 'VGA · WINTER CUP 2 · ' + W.title.toUpperCase()
-  $('cupWeekT').textContent = et(n.at, { weekday:'long', month:'short', day:'numeric' })
-  $('cupWeek').innerHTML = n.matches.map(m => { const F = m.fighters
-    return `<div class="cw-m${F ? '' : ' bare'}">${side(m.a, F && F[0])}<div class="cw-c"><i>${m.tag}</i><strong>${m.done ? m.a.score + '–' + m.b.score : 'VS'}</strong><u>${m.done ? 'FINAL' : m.follows ? 'NEXT' : clock(m.at)}</u>${
-      F || m.done ? '' : `<i>${m.sudden ? 'ONE BOUT' : 'LINEUPS SOON'}</i>`}</div>${side(m.b, F && F[1])}</div>` }).join('')
+  CW.W = WCCORE.week(rows, lineups); CW.people = people; drawCupNight()
+  const W = CW.W.nights.flatMap(n => n.matches).filter(m => !m.done && m.fighters).flatMap(m => m.fighters.flat()); cupAhead(people.filter(q => W.includes(q.fighter_name)).map(q => q.photo_url)) }
+function drawCupNight(wipe){ const W = CW.W, P = W ? WCCORE.weekPages(W, CW.opt) : []; if(!P.length) return
+  const p = P[CW.page %= P.length], et = (at, o) => new Date(at).toLocaleString('en-US', { timeZone:'America/New_York', ...o })
+  const clock = at => et(at, { hour:'numeric', minute:'2-digit' }).replace(':00', '') + ' ET', day = at => et(at, { weekday:'long', month:'short', day:'numeric' })
+  const face = x => ({ name:x, photo:(CW.people.find(q => q.fighter_name === x) || {}).photo_url || null })
+  const side = (s, L) => `<div class="cw-side ${s.state}" ${s.color ? `style="--tc:${s.color}"` : ''}><div class="cw-tn">${cupEsc(s.name)}</div>${L ? `<div class="cw-crowd">${cupCrowd(L.map(face), p.kind === 'one')}</div><div class="cw-ns" style="--n:${L.length}">${cupNames(L.map(face))}</div>` : ''}</div>`
+  const card = m => { const F = m.fighters
+    return `<div class="cw-m cu-snow${F ? '' : ' bare'}">${side(m.a, F && F[0])}${side(m.b, F && F[1])}<div class="cw-c"><i>${m.tag}</i><strong>${m.done ? m.a.score + '–' + m.b.score : 'VS'}</strong><u>${m.done ? 'FINAL' : m.follows ? 'NEXT' : clock(m.at)}</u>${
+      F || m.done ? '' : `<i>${m.sudden ? 'ONE BOUT' : 'LINEUPS SOON'}</i>`}</div></div>` }
+  $('cupWeekE').textContent = 'VGA · WINTER CUP 2' + (p.kind === 'week' ? '' : ' · ' + W.title.toUpperCase())
+  $('cupWeekT').textContent = p.kind === 'week' ? W.title : day(p.nights[0].at)
+  cupSwap($('cupWeek'), 'cupw k-' + p.kind, p.kind === 'week' ? p.nights.map(n => `<div class="cw-col"><div class="cw-day">${day(n.at)}</div>${n.matches.map(card).join('')}</div>`).join('') : p.nights[0].matches.map(card).join(''), wipe)
   cupFit('v-cupweek') }
-function cupWeekStart(){ clearInterval(CW.timer); if(CW.W) CW.page = Math.max(0, CW.W.nights.findIndex(n => n.matches.some(m => !m.done))); drawCupNight()
-  CW.timer = setInterval(() => { if(!$('v-cupweek').classList.contains('on')){ clearInterval(CW.timer); return } CW.page++; drawCupNight() }, 7500) }
+function cupWeekStart(){ clearInterval(CW.timer); CW.page = 0; drawCupNight()
+  if(CW.W && WCCORE.weekPages(CW.W, CW.opt).length > 1) CW.timer = setInterval(() => { if(!$('v-cupweek').classList.contains('on')){ clearInterval(CW.timer); return } CW.page++; drawCupNight(true) }, 7500) }
+// 'cupweek:night1' = a screen and which version of it. Returns the screen's own name.
+function cupOpt(v){ const [view, opt] = String(v).split(':')
+  if(view === 'cupweek') CW.opt = opt || 'week'
+  if(view === 'cuprosters') CR.opt = opt || 'all'
+  return view }
 function drawCup(rows){
   const key = JSON.stringify(rows); if(key === cupWas) return
   cupWas = key
@@ -4341,7 +4376,7 @@ LINK.on('broadcast',{event:'cmd'},async ({payload:c})=>{
       if(c.armed!==undefined) CSH.armed=c.armed
       CSH.shownNext=undefined; cshUpdate(); show('cshome'); return }
     if(c.view==='chat' && c.league) chSrc(c.league)
-    show(c.view, c.league, c.exclude); return   // league + exclude only matter to 'auto' — the rotation, and which night Next event skips
+    show(c.view, c.league, c.exclude, c.pick); return   // league + exclude only matter to 'auto' — the rotation, and which night Next event skips
   }
   // when the deck loads a match in the tracker, mirror it on the team-vs-team
   // screen AND roster 2.0 (teams + revealed starters ride the same push)
@@ -4585,7 +4620,7 @@ mountPrize()      // and the scene stays out of the rotation until one loads
 mountCardFilm()
 </script>
 <!-- THE NEW LOOK + MOTION (2026-12-12), UBA nights only. ?look=old on this page's link leaves it all off. -->
-<script src="standby-new.js?v=3"></script>
+<script src="standby-new.js?v=4"></script>
 <!-- NEXT UP rides inside this page (Castle, 2026-12-12), so the Waiting scene stays one link.
      It is the next-up.html page itself in a see-through frame on top of everything: it listens to
      the control link on its own, draws nothing until NEXT UP is pressed, plays its own sound, and

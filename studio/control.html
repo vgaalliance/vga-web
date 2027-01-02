@@ -531,11 +531,11 @@
          lg-* marks which league a screen BELONGS to, so the panel can grey
          the ones that aren't tonight's. Unmarked = shared and always live. -->
     <div id="sbViews">
+    <!-- the cup's own screens, every version a button (wcViewsDraw). 'Take turns' goes round one at a time. -->
+    <div class="only-wc" id="wcViews"></div>
     <p class="lbl sbgrp">TONIGHT</p>
     <div class="row">
-      <button class="only-wc" onclick="standby('cupweek')">❄ This week</button>
       <button class="only-wc" onclick="standby('cup')">❄ Tournament bracket</button>
-      <button class="only-wc" onclick="standby('cuprosters')">❄ Team rosters</button>
       <!-- only with a card loaded (csHomeBtnUI shows it): the card a page at a time, Up Next following ARM,
            and on the left the ladder between the two (UBA), the Path to Pros (GFL) or what the series is (contender) -->
       <button id="csHomeBtn" style="display:none" onclick="csHome()">🧊 Contender home</button>
@@ -598,9 +598,10 @@
     </div>
     <p class="lbl sbgrp">CONTROL</p>
     <div class="row">
-      <button class="sbbig" onclick="standby('auto')">▶ Auto-cycle</button>
+      <button class="sbbig" onclick="wcAuto()">▶ Auto-cycle</button>
       <button class="hide sbhide" onclick="standby('off')">Hide</button>
     </div>
+    <div class="only-wc" id="wcAutoBox" style="margin-top:8px"></div>
     </div>
     <h5>🃏 Card reveal — pick which event's card</h5>
     <div class="row" id="cardEvents">loading events…</div>
@@ -935,7 +936,7 @@
 <!-- ?v= : a browser keeps these files for ten minutes, so bump it in BOTH pages whenever one changes -->
 <script src="rank-core.js?v=5"></script>
 <script src="corner-core.js?v=5"></script>
-<script src="wc-deck-core.js?v=2"></script>
+<script src="wc-deck-core.js?v=3"></script>
 <script>
 const sb = supabase.createClient('https://emzlivoykbhhjcugupit.supabase.co',
   'sb_publishable_pqhH974E1q9YsFnrVH1UJQ_X3V-rRLF')
@@ -2174,7 +2175,7 @@ function sponsorEchoNow(){
   sponsorEchoNow()
 })()
 
-window.standby=view=>send({type:'standby', view, league:EV, on:view!=='off', split:SPLIT_NAME,
+window.standby=(view,pick)=>send({type:'standby', view, pick, league:EV, on:view!=='off', split:SPLIT_NAME,
   // 'next event' must skip the one you're running, or on a fight night it
   // resolves to tonight and shows the same card twice
   exclude: UBA.name || null})
@@ -2467,12 +2468,39 @@ function wcClearCard(){
   try{ csDraw() }catch(e){}
   ubaDraw(); wcDraw()
 }
+/* THE CUP'S SCREENS, and what Auto-cycle goes round. A version rides on the screen's name ('cupweek:night1');
+   standby falls back to the whole week / all eight teams if it is not there any more. */
+const WCV={ auto:null, secs:15 }
+try{ Object.assign(WCV, JSON.parse(localStorage.getItem('vga.wcAuto')||'{}')) }catch(e){}
+const WC_AUTO=[['cupweek','This week'],['cupweek:turns','Each night'],['cup','Bracket'],['cuprosters','All 8 teams'],['cuprosters:A','Group A'],['cuprosters:B','Group B'],['p4p','P4P'],['champs','Champions'],['cards','Cards'],['cta','Call to action']]
+const WC_AUTO_DEF=['cupweek','cup','cuprosters','p4p','champs','cards','cta']
+const wcAutoList=()=>{ const l=(Array.isArray(WCV.auto)?WCV.auto:WC_AUTO_DEF).filter(v=>WC_AUTO.some(x=>x[0]===v)); return l.length?l:WC_AUTO_DEF }
+function wcViewsDraw(){ const a=document.getElementById('wcViews'), b=document.getElementById('wcAutoBox'); if(!a||!b||!WC.all.length) return
+  const lit=(a.querySelector('button.active')||{dataset:{}}).dataset.v
+  const btn=(v,t,s)=>`<button data-v="${v}" class="${v===lit?'active':''}" onclick="standby('${v}')">${wcEsc(t)}${s?`<small>${wcEsc(s)}</small>`:''}</button>`
+  const W=WCCORE.week(WC.all,WC.lineups), day=at=>new Date(at).toLocaleDateString('en-US',{timeZone:ET_TZ,weekday:'long'})
+  const teams={}; WC.all.forEach(m=>['a','b'].forEach(k=>{ if(m['team_'+k]) teams[m['team_'+k]]=WCCORE.short(m['team_'+k+'_name']) }))
+  a.innerHTML=`<p class="lbl sbgrp">❄ MATCHUPS · ${wcEsc(W.title.toUpperCase())}</p><div class="row">${btn('cupweek','Whole week','every match')}${W.nights.map((n,i)=>btn('cupweek:night'+(i+1),day(n.at),'one night')).join('')}${
+      W.nights.flatMap(n=>n.matches).map(m=>btn('cupweek:'+m.id,m.a.name+' v '+m.b.name,m.done?m.a.score+'–'+m.b.score:'one match')).join('')}${btn('cupweek:turns','Take turns','each night')}</div>
+    <p class="lbl sbgrp">❄ ROSTERS</p><div class="row">${btn('cuprosters','All 8 teams')}${btn('cuprosters:A','Group A')}${btn('cuprosters:B','Group B')}${
+      Object.entries(teams).sort((x,y)=>x[1].localeCompare(y[1])).map(([id,n])=>btn('cuprosters:'+id,n)).join('')}${btn('cuprosters:turns','Take turns','each team')}</div>`
+  const on=wcAutoList()
+  b.innerHTML=`<p class="lbl" style="margin:0 0 6px">AUTO-CYCLE SHOWS <small style="opacity:.7">tap to add or drop, then press Auto-cycle</small></p><div class="row">${
+    WC_AUTO.map(([v,t])=>`<button data-auto="${v}" style="${on.includes(v)?'':'opacity:.4'}" onclick="event.stopPropagation();wcAutoTap('${v}')">${on.includes(v)?'✓ ':''}${t}</button>`).join('')}</div>
+    <div class="row">${[8,15,20,30].map(s=>`<button style="${WCV.secs===s?'':'opacity:.4'}" onclick="event.stopPropagation();wcAutoSecs(${s})">${s} seconds each</button>`).join('')}</div>` }
+const wcAutoSave=()=>{ try{ localStorage.setItem('vga.wcAuto', JSON.stringify(WCV)) }catch(e){} wcViewsDraw() }
+window.wcAutoTap=v=>{ const l=wcAutoList(), n=l.includes(v)?l.filter(x=>x!==v):[...l,v]; if(!n.length) return
+  WCV.auto=WC_AUTO.map(x=>x[0]).filter(x=>n.includes(x)); wcAutoSave() }
+window.wcAutoSecs=s=>{ WCV.secs=s; wcAutoSave() }
+window.wcAuto=()=>EV==='wc' ? standby('auto',{ views:wcAutoList(), secs:WCV.secs }) : standby('auto')
+
 async function wcRead(){
   const [m,l]=await Promise.all([ sb.from('wc_matches_public').select('*').order('starts_at').order('seq'),
     sb.from('wc_lineups_public').select('*').order('slot') ])
   if(m.error||l.error) throw new Error((m.error||l.error).message)
   WC.all=m.data; WC.lineups=l.data.sort((x,y)=>(x.role==='backup')-(y.role==='backup')||x.slot-y.slot)
   if(WC.m) WC.m=WC.all.find(x=>x.id===WC.m.id)||WC.m
+  wcViewsDraw()
 }
 window.wcLoad=async()=>{ try{ await wcRead(); wcSay('') }catch(e){ wcSay('⚠ could not read the bracket: '+e.message) } wcDraw() }
 window.wcReload=async()=>{ try{ await wcRead(); wcSay('lineups reloaded') }catch(e){ wcSay('⚠ could not reload, still showing the last read: '+e.message) } wcDraw() }

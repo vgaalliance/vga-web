@@ -78,4 +78,16 @@ eq(W.week(dn.slice(0,4),[]).title,'Week 1','nothing left to play stays on the la
 // the rosters screen
 let ro=W.rosters([{team_id:'uba',team_name:'UBA',grp:'B',fighter_name:'Excel'},{team_id:'vbma',team_name:'VBMA',grp:'A',fighter_name:'Zed',backup:false},{team_id:'vbma',team_name:'VBMA',grp:'A',fighter_name:'Ace',backup:true}])
 eq([ro.map(t=>t.id),ro[0].people.map(p=>p.name)],[['vbma','uba'],['Zed','Ace']],'group A first, backups after fighters')
+// the versions of the schedule and the rosters the deck can ask for
+{ const w=W.week([{...row('A1','vbma','bsc'),slot:0,seq:1,starts_at:'2027-01-01T23:00:00Z'},{...row('B1','uba','cca'),slot:1,seq:2,starts_at:'2027-01-03T00:00:00Z'}],[])
+  const k=o=>W.weekPages(w,o).map(p=>[p.kind,p.nights.length,p.nights[0].matches[0].id])
+  eq(k(),[['week',2,'A1']],'the whole week unless told otherwise')
+  eq(k('night2'),[['night',1,'B1']],'one night'); eq(k('B1'),[['one',1,'B1']],'one match')
+  eq(k('turns'),[['night',1,'A1'],['night',1,'B1']],'a night at a time')
+  eq([k('night3'),k('SF1')],[[['week',2,'A1']],[['week',2,'A1']]],'a night or match that is not this week is the whole week')
+  const T=W.rosters([['uba','B'],['vbma','A'],['bsc','A']].map(([id,grp])=>({team_id:id,team_name:id,grp,fighter_name:'X',backup:false})))
+  const q=o=>W.rosterPages(T,o).map(p=>[p.kind,p.teams.map(t=>t.id).join()])
+  eq(q(),[['all','bsc,vbma,uba']],'all of them'); eq(q('A'),[['grp','bsc,vbma']],'a group'); eq(q('uba'),[['team','uba']],'one team')
+  eq(q('turns').length,3,'a team at a time'); eq(q('nope'),[['all','bsc,vbma,uba']],'an unknown team is all of them')
+  eq([W.rosterPages([], 'A'),W.weekPages({nights:[]},'week')],[[],[]],'nothing to draw, nothing drawn') }
 console.log(bad?`${bad} of ${n} FAILED`:`all ${n} passed`); process.exit(bad?1:0)

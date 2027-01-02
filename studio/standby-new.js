@@ -43,6 +43,9 @@ const B={
  bracket:[['.bk-h','rise',280,360,30],['.bk-m','door',340,440,50],['.bk-nights,.bk-note','rise',820,360]],
  schedule:[['.lrow','door',320,460,60],['.pow','bar',440,560],['.powk','door',620,460,80]],
  teamvs:[['.side.l','walkL',300,640],['.side.r','walkR',300,640],['.mid','pop',640,360]],
+ cup:[['.cup-g','slide',260,380,120],['.cup-box','door',340,440,45],['#cupBoard svg','fade',820,420]],
+ cupweek:[['.cw-day','bar',260,460,110],['.cw-m','bar',340,600,110],['.cu-crowd','rise',600,440,50],['.cw-c','pop',820,340,90],['.cw-ns .cu-name','door',760,360,25]],
+ cuprosters:[['.cr-t','bar',280,560,75],['.cu-crowd','rise',520,440,60],['.cr-ns .cu-name','door',640,340,12],['.cr-key','slide',1000,340]],
  vsrosters:[['.vsrteam','bar',300,560,120],['.vsrbox','door',480,420,35]],
 }
 const HEAD=[['.eyebrow,.csh-head .eyebrow,.gw-eye,.bb-eye,.cdate','slide',0,380],['.title,.csh-title,.gw-title,.bb-title','bar',0,560],['.fxl','let',220,400,16]]
